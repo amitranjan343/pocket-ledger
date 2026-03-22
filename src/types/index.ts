@@ -34,7 +34,7 @@ export interface Settings {
 
 export interface TransactionFilters {
   type: "all" | TransactionType;
-  categoryId: number | "all";
+  categoryIds: number[];
   month: string | "all";
 }
 

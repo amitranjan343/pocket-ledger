@@ -13,7 +13,7 @@ const initialState: TransactionsState = {
   items: [],
   filters: {
     type: "all",
-    categoryId: "all",
+    categoryIds: [],
     month: getCurrentMonthKey(),
   },
 };
@@ -61,9 +61,9 @@ export const { setFilters } = transactionsSlice.actions;
 
 export const selectFilteredTransactions = (state: RootState) =>
   state.transactions.items.filter((transaction) => {
-    const { type, categoryId, month } = state.transactions.filters;
+    const { type, categoryIds, month } = state.transactions.filters;
     const matchesType = type === "all" || transaction.type === type;
-    const matchesCategory = categoryId === "all" || transaction.categoryId === categoryId;
+    const matchesCategory = categoryIds.length === 0 || categoryIds.includes(transaction.categoryId);
     const matchesMonth = month === "all" || getMonthKey(transaction.date) === month;
     return matchesType && matchesCategory && matchesMonth;
   });

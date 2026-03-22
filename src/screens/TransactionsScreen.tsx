@@ -1,6 +1,7 @@
-import React from "react";
-import { StyleSheet, Text, Pressable, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
+import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TransactionRow } from "../components/TransactionRow";
@@ -9,9 +10,10 @@ import { RootStackParamList, TabParamList } from "../navigation/AppNavigator";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { selectFilteredTransactions, setFilters } from "../store/transactionsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { getCurrentMonthKey } from "../utils/date";
+import { formatDisplayDate, getCurrentMonthKey } from "../utils/date";
 import { CompositeScreenProps } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { TransactionType } from "../types";
 
 type Props = CompositeScreenProps<
   BottomTabScreenProps<TabParamList, "Transactions">,
@@ -24,67 +26,249 @@ export const TransactionsScreen = ({ navigation }: Props) => {
   const transactions = useAppSelector(selectFilteredTransactions);
   const categories = useAppSelector((state) => state.categories.items);
   const filters = useAppSelector((state) => state.transactions.filters);
+  const [drawerVisible, setDrawerVisible] = useState(false);
 
   const months = ["all", getCurrentMonthKey()];
+  const groupedTransactions = useMemo(() => groupTransactionsByDate(transactions), [transactions]);
+  const selectedTypes = getSelectedTypes(filters.type);
+  const selectedCategoryIds = filters.categoryIds;
 
   return (
-    <ScreenContainer>
+    <>
+      <ScreenContainer>
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
           <Text style={[styles.title, { color: theme.colors.text }]}>Transactions</Text>
           <Text style={[styles.caption, { color: theme.colors.subtext }]}>Track, filter, edit, and remove income or expenses.</Text>
         </View>
-        <PrimaryButton title="Add" onPress={() => navigation.navigate("TransactionEditor")} />
+        <View style={styles.headerActions}>
+          <PrimaryButton title="Add" onPress={() => navigation.navigate("TransactionEditor")} />
+        </View>
       </View>
 
-      <View style={styles.filters}>
-        <FilterPill
-          label={filters.type === "all" ? "All types" : filters.type}
-          onPress={() =>
-            dispatch(setFilters({ type: filters.type === "all" ? "expense" : filters.type === "expense" ? "income" : "all" }))
-          }
-        />
-        <FilterPill
-          label={
-            filters.categoryId === "all"
-              ? "All categories"
-              : categories.find((category) => category.id === filters.categoryId)?.name ?? "Category"
-          }
-          onPress={() => {
-            const currentIndex = categories.findIndex((category) => category.id === filters.categoryId);
-            const nextCategory = filters.categoryId === "all" ? categories[0] : categories[currentIndex + 1];
-            dispatch(setFilters({ categoryId: nextCategory?.id ?? "all" }));
-          }}
-        />
+      <View style={styles.filterSection}>
+        <Text style={[styles.filterLabel, { color: theme.colors.subtext }]}>Filters</Text>
+        <View style={styles.filters}>
+        <Pressable
+          onPress={() => setDrawerVisible(true)}
+          style={[styles.iconButton, { backgroundColor: theme.colors.mutedSurface }]}
+        >
+          <Ionicons name="options-outline" size={20} color={theme.colors.text} />
+        </Pressable>
         <FilterPill
           label={filters.month === "all" ? "All months" : "This month"}
           onPress={() => dispatch(setFilters({ month: months[(months.indexOf(filters.month) + 1) % months.length] }))}
         />
       </View>
+      </View>
 
       <View style={styles.list}>
-        {transactions.length > 0 ? (
-          transactions.map((transaction) => (
-            <TransactionRow
-              key={transaction.id}
-              transaction={transaction}
-              category={categories.find((category) => category.id === transaction.categoryId)}
-              onPress={() => navigation.navigate("TransactionEditor", { transaction })}
-            />
+        {groupedTransactions.length > 0 ? (
+          groupedTransactions.map((group) => (
+            <View key={group.title} style={styles.group}>
+              <Text style={[styles.groupTitle, { color: theme.colors.subtext }]}>{group.title}</Text>
+              <View style={styles.groupItems}>
+                {group.items.map((transaction) => (
+                  <TransactionRow
+                    key={transaction.id}
+                    transaction={transaction}
+                    category={categories.find((category) => category.id === transaction.categoryId)}
+                    onPress={() => navigation.navigate("TransactionEditor", { transaction })}
+                  />
+                ))}
+              </View>
+            </View>
           ))
         ) : (
           <EmptyState title="No matching transactions" description="Try adjusting the filters or add a new entry." />
         )}
       </View>
-    </ScreenContainer>
+      </ScreenContainer>
+
+      <Modal transparent visible={drawerVisible} animationType="slide" onRequestClose={() => setDrawerVisible(false)}>
+        <View style={styles.modalWrap}>
+          <Pressable style={styles.backdrop} onPress={() => setDrawerVisible(false)} />
+          <View style={[styles.drawer, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
+            <View style={styles.drawerHandleWrap}>
+              <View style={[styles.drawerHandle, { backgroundColor: theme.colors.border }]} />
+            </View>
+            <View style={styles.drawerHeader}>
+              <Text style={[styles.drawerTitle, { color: theme.colors.text }]}>Filters</Text>
+              <Pressable onPress={() => setDrawerVisible(false)}>
+                <Ionicons name="close-outline" size={24} color={theme.colors.text} />
+              </Pressable>
+            </View>
+            <Text style={[styles.drawerSectionTitle, { color: theme.colors.subtext }]}>Transaction Type</Text>
+            <Text style={[styles.drawerCaption, { color: theme.colors.subtext }]}>
+              Choose which transaction types should appear in the list.
+            </Text>
+
+            {(["expense", "income"] as TransactionType[]).map((type) => {
+              const checked = selectedTypes.includes(type);
+              return (
+                <CheckboxRow
+                  key={type}
+                  label={type === "expense" ? "Expense" : "Income"}
+                  checked={checked}
+                  onPress={() => dispatch(setFilters({ type: toggleTypeFilter(selectedTypes, type) }))}
+                />
+              );
+            })}
+
+            <Text style={[styles.drawerSectionTitle, { color: theme.colors.subtext }]}>Categories</Text>
+            <Text style={[styles.drawerCaption, { color: theme.colors.subtext }]}>
+              Check the categories you want to include.
+            </Text>
+
+            {categories.map((category) => {
+              const checked = selectedCategoryIds.length === 0 || selectedCategoryIds.includes(category.id);
+              return (
+                <CheckboxRow
+                  key={category.id}
+                  label={category.name}
+                  checked={checked}
+                  onPress={() =>
+                    dispatch(
+                      setFilters({
+                        categoryIds: toggleCategoryFilter(
+                          selectedCategoryIds,
+                          category.id,
+                          categories.map((item) => item.id),
+                        ),
+                      }),
+                    )
+                  }
+                />
+              );
+            })}
+
+            <View style={styles.drawerActions}>
+              <FilterPill
+                label="Reset all"
+                active={filters.type === "all" && selectedCategoryIds.length === 0}
+                onPress={() => dispatch(setFilters({ type: "all", categoryIds: [] }))}
+              />
+              <PrimaryButton title="Done" onPress={() => setDrawerVisible(false)} />
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 };
 
-const FilterPill = ({ label, onPress }: { label: string; onPress: () => void }) => {
+const FilterPill = ({
+  label,
+  onPress,
+  active = false,
+}: {
+  label: string;
+  onPress: () => void;
+  active?: boolean;
+}) => {
   const { theme } = useAppTheme();
   return (
-    <Pressable onPress={onPress} style={[styles.filterPill, { backgroundColor: theme.colors.mutedSurface }]}>
-      <Text style={{ color: theme.colors.text, fontWeight: "600" }}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.filterPill,
+        {
+          backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface,
+        },
+      ]}
+    >
+      <Text style={{ color: active ? "#FFFFFF" : theme.colors.text, fontWeight: "600" }}>{label}</Text>
+    </Pressable>
+  );
+};
+
+const groupTransactionsByDate = (transactions: ReturnType<typeof selectFilteredTransactions>) => {
+  const groups = new Map<string, ReturnType<typeof selectFilteredTransactions>>();
+
+  for (const transaction of transactions) {
+    const title = getDateGroupTitle(transaction.date);
+    const current = groups.get(title) ?? [];
+    groups.set(title, [...current, transaction]);
+  }
+
+  return Array.from(groups.entries()).map(([title, items]) => ({
+    title,
+    items,
+  }));
+};
+
+const getDateGroupTitle = (date: string) => {
+  const source = new Date(date);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  const sourceKey = source.toDateString();
+  if (sourceKey === today.toDateString()) {
+    return "Today";
+  }
+  if (sourceKey === yesterday.toDateString()) {
+    return "Yesterday";
+  }
+
+  return formatDisplayDate(date);
+};
+
+const getSelectedTypes = (typeFilter: "all" | TransactionType) =>
+  typeFilter === "all" ? (["expense", "income"] as TransactionType[]) : [typeFilter];
+
+const toggleTypeFilter = (selectedTypes: TransactionType[], nextType: TransactionType): "all" | TransactionType => {
+  const hasType = selectedTypes.includes(nextType);
+  const nextSelection = hasType
+    ? selectedTypes.filter((type) => type !== nextType)
+    : [...selectedTypes, nextType];
+
+  if (nextSelection.length === 0 || nextSelection.length === 2) {
+    return "all";
+  }
+
+  return nextSelection[0];
+};
+
+const toggleCategoryFilter = (selectedCategoryIds: number[], categoryId: number, allCategoryIds: number[]) => {
+  if (selectedCategoryIds.length === 0) {
+    return allCategoryIds.filter((id) => id !== categoryId);
+  }
+
+  const hasCategory = selectedCategoryIds.includes(categoryId);
+  if (hasCategory) {
+    const nextSelection = selectedCategoryIds.filter((id) => id !== categoryId);
+    return nextSelection.length === 0 ? [] : nextSelection;
+  }
+
+  const nextSelection = [...selectedCategoryIds, categoryId];
+  return nextSelection.length === allCategoryIds.length ? [] : nextSelection;
+};
+
+const CheckboxRow = ({
+  label,
+  checked,
+  onPress,
+}: {
+  label: string;
+  checked: boolean;
+  onPress: () => void;
+}) => {
+  const { theme } = useAppTheme();
+  return (
+    <Pressable onPress={onPress} style={[styles.checkboxRow, { borderBottomColor: theme.colors.border }]}>
+      <Text style={[styles.checkboxLabel, { color: theme.colors.text }]}>{label}</Text>
+      <View
+        style={[
+          styles.checkbox,
+          {
+            backgroundColor: checked ? theme.colors.primary : "transparent",
+            borderColor: checked ? theme.colors.primary : theme.colors.border,
+          },
+        ]}
+      >
+        {checked ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
+      </View>
     </Pressable>
   );
 };
@@ -100,6 +284,11 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4,
   },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
   title: {
     fontSize: 28,
     fontWeight: "800",
@@ -107,6 +296,22 @@ const styles = StyleSheet.create({
   caption: {
     fontSize: 14,
     lineHeight: 20,
+  },
+  iconButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterSection: {
+    gap: 8,
+  },
+  filterLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
   },
   filters: {
     flexDirection: "row",
@@ -120,5 +325,88 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: 12,
+  },
+  group: {
+    gap: 10,
+  },
+  groupTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+  },
+  groupItems: {
+    gap: 12,
+  },
+  modalWrap: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.3)",
+  },
+  drawer: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 28,
+    gap: 14,
+  },
+  drawerHandleWrap: {
+    alignItems: "center",
+  },
+  drawerHandle: {
+    width: 44,
+    height: 5,
+    borderRadius: 999,
+  },
+  drawerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  drawerTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  drawerCaption: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  drawerSectionTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+    marginTop: 4,
+  },
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  checkboxLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  drawerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 8,
   },
 });
