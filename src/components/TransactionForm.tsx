@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Category, TransactionFormValues, TransactionType } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { PrimaryButton } from "./PrimaryButton";
@@ -18,6 +20,7 @@ export const TransactionForm = ({
   onDelete?: () => Promise<void>;
 }) => {
   const { theme } = useAppTheme();
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [values, setValues] = useState<TransactionFormValues>({
     id: initialValues?.id,
     amount: initialValues?.amount ?? "",
@@ -43,6 +46,19 @@ export const TransactionForm = ({
 
   const handleTypeChange = (type: TransactionType) => {
     setValues((current) => ({ ...current, type }));
+  };
+
+  const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (Platform.OS !== "ios") {
+      setShowDatePicker(false);
+    }
+
+    if (event.type === "dismissed" || !selectedDate) {
+      return;
+    }
+
+    const nextDate = selectedDate.toISOString().slice(0, 10);
+    setValues((current) => ({ ...current, date: nextDate }));
   };
 
   const submit = async () => {
@@ -84,7 +100,31 @@ export const TransactionForm = ({
         onChangeText={(amount) => setValues((current) => ({ ...current, amount }))}
         keyboardType="numeric"
       />
-      <Field label="Date (YYYY-MM-DD)" value={values.date} onChangeText={(date) => setValues((current) => ({ ...current, date }))} />
+      <View style={styles.fieldWrap}>
+        <Text style={[styles.label, { color: theme.colors.subtext }]}>Date (YYYY-MM-DD)</Text>
+        <Pressable
+          onPress={() => setShowDatePicker(true)}
+          style={[
+            styles.dateField,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <Text style={[styles.dateValue, { color: theme.colors.text }]}>{values.date}</Text>
+          <Ionicons name="calendar-outline" size={18} color={theme.colors.subtext} />
+        </Pressable>
+        {showDatePicker ? (
+          <DateTimePicker
+            value={new Date(`${values.date}T00:00:00`)}
+            mode="date"
+            display={Platform.OS === "ios" ? "spinner" : "default"}
+            maximumDate={new Date()}
+            onChange={handleDateChange}
+          />
+        ) : null}
+      </View>
       <Field label="Notes" value={values.notes} onChangeText={(notes) => setValues((current) => ({ ...current, notes }))} />
 
       <View style={styles.fieldWrap}>
@@ -176,6 +216,18 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 14,
+    fontSize: 15,
+  },
+  dateField: {
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  dateValue: {
     fontSize: 15,
   },
   categoriesWrap: {

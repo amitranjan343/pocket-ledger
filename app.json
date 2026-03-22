@@ -23,7 +23,8 @@
     },
     "plugins": [
       "expo-sqlite",
-      "expo-local-authentication"
+      "expo-local-authentication",
+      "@react-native-community/datetimepicker"
     ]
   }
 }
