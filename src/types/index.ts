@@ -1,0 +1,48 @@
+export type TransactionType = "income" | "expense";
+
+export type ThemePreference = "system" | "light" | "dark";
+
+export interface Category {
+  id: number;
+  name: string;
+  icon: string;
+  color: string;
+  isDefault: number;
+}
+
+export interface Transaction {
+  id: number;
+  amount: number;
+  categoryId: number;
+  date: string;
+  notes: string;
+  type: TransactionType;
+}
+
+export interface Budget {
+  id: number;
+  categoryId: number | null;
+  month: string;
+  limitAmount: number;
+  warningThreshold: number;
+}
+
+export interface Settings {
+  biometricEnabled: boolean;
+  themePreference: ThemePreference;
+}
+
+export interface TransactionFilters {
+  type: "all" | TransactionType;
+  categoryId: number | "all";
+  month: string | "all";
+}
+
+export interface TransactionFormValues {
+  id?: number;
+  amount: string;
+  categoryId: number | null;
+  date: string;
+  notes: string;
+  type: TransactionType;
+}

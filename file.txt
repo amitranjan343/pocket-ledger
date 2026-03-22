@@ -1,0 +1,108 @@
+Build a **cross-platform React Native mobile application (iOS + Android)** for **personal finance management**, focused on **expense tracking and budgeting**.
+
+#### 🧱 Tech Stack Requirements
+
+* Use **React Native (Expo preferred)**
+* Use **TypeScript**
+* State management: **Redux Toolkit**
+* Navigation: **React Navigation**
+* Local storage: **SQLite**
+* Charts: **react-native-chart-kit** or similar
+* UI: Clean, modern design (add theming option)
+
+---
+
+#### 🎯 Core Features
+
+##### 1. Authentication (Optional but preferred)
+
+* Fingerprint authentication optional, enable via app settings
+
+##### 2. Dashboard Screen
+
+* Show:
+
+  * Total balance
+  * Total income vs expenses
+  * Current month spending summary
+* Include visual charts (pie/bar)
+
+##### 3. Expense & Income Tracking
+
+* Add, edit, delete transactions
+* Fields:
+
+  * Amount
+  * Category (Food, Travel, Bills, etc.)
+  * Date
+  * Notes (optional)
+  * Type (Income/Expense)
+* List view with filters (date/category/type)
+
+##### 4. Budget Management
+
+* Set monthly budget overall and per category
+* Show:
+
+  * Budget vs actual spending
+  * Remaining budget
+* Trigger visual warning if budget exceeds threshold
+
+##### 5. Categories
+
+* Predefined categories + ability to add custom categories
+
+##### 6. Reports & Insights
+
+* Weekly/monthly summaries
+* Spending trends
+* Category-wise breakdown
+
+##### 7. Data Persistence
+
+* Store data locally (SQLite)
+* Ensure data persists after app restart
+
+---
+
+#### 🎨 UI/UX Requirements
+
+* Minimal, intuitive UI
+* Use cards, charts, and clean typography
+* Dark mode support
+* Responsive layout
+
+---
+
+#### 🧩 App Structure
+
+* Organize code into:
+
+  * `/components`
+  * `/screens`
+  * `/navigation`
+  * `/store`
+  * `/services`
+  * `/utils`
+* Follow best practices for scalable architecture
+
+---
+
+#### 🔧 Additional Requirements
+
+* Form validation for inputs
+* Reusable components
+* Proper error handling
+* Use hooks and functional components only
+* Add sample seed data for demo
+
+---
+
+#### 📦 Output Expectations
+
+* Provide complete working code
+* Include setup instructions
+* Include comments for key logic
+* Ensure app runs with `expo start`
+
+---
