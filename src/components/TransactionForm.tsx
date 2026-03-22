@@ -6,7 +6,7 @@ import { Category, TransactionFormValues, TransactionType } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { PrimaryButton } from "./PrimaryButton";
 
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date()
 
 export const TransactionForm = ({
   categories,
@@ -25,7 +25,7 @@ export const TransactionForm = ({
     id: initialValues?.id,
     amount: initialValues?.amount ?? "",
     categoryId: initialValues?.categoryId ?? categories[0]?.id ?? null,
-    date: initialValues?.date?.slice(0, 10) ?? today,
+    date: initialValues?.date?.slice(0, 10) ?? today.toISOString().slice(0, 10),
     notes: initialValues?.notes ?? "",
     type: initialValues?.type ?? "expense",
   });
@@ -122,6 +122,8 @@ export const TransactionForm = ({
             display={Platform.OS === "ios" ? "spinner" : "default"}
             maximumDate={new Date()}
             onChange={handleDateChange}
+            // Only for current Month #Will need to be removed when archieve feature is implemented
+            minimumDate={new Date(today.getFullYear(), today.getMonth(), 1)}
           />
         ) : null}
       </View>
