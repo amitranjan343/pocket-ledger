@@ -24,8 +24,7 @@ export const DashboardScreen = () => {
   return (
     <ScreenContainer>
       <View style={styles.hero}>
-        <Text style={[styles.overline, { color: theme.colors.subtext }]}>PocketLedger</Text>
-        <Text style={[styles.heading, { color: theme.colors.text }]}>Your money, clearly organized.</Text>
+        <Text style={[styles.overline, { color: theme.colors.subtext }]}>Pocket Ledger</Text>
         <Text style={[styles.caption, { color: theme.colors.subtext }]}>
           {getMonthLabel(monthKey)} snapshot with live balance, trends, and category insights.
         </Text>
@@ -89,9 +88,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   overline: {
-    fontSize: 13,
+    fontSize: 28,
     textTransform: "uppercase",
     letterSpacing: 1.2,
+    fontWeight: "800",
   },
   heading: {
     fontSize: 28,

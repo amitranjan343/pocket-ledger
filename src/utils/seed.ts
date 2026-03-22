@@ -10,6 +10,7 @@ export const seedCategories: Omit<Category, "id">[] = [
   { name: "Shopping", icon: "bag-handle-outline", color: "#8B5CF6", isDefault: 1 },
   { name: "Salary", icon: "wallet-outline", color: "#16A34A", isDefault: 1 },
   { name: "Health", icon: "medkit-outline", color: "#EF4444", isDefault: 1 },
+  {name: "Misc", icon: "ellipsis-horizontal-outline", color: "#6B7280", isDefault: 1},
 ];
 
 export const seedTransactions = (categoryMap: Record<string, number>): Omit<Transaction, "id">[] => [
@@ -59,7 +60,7 @@ export const seedTransactions = (categoryMap: Record<string, number>): Omit<Tran
 
 export const seedBudgets = (categoryMap: Record<string, number>): Omit<Budget, "id">[] => [
   {
-    categoryId: null,
+    categoryId: categoryMap.Misc,
     month: currentMonth,
     limitAmount: 25000,
     warningThreshold: 0.8,

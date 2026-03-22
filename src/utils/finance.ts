@@ -58,8 +58,10 @@ export const getWeeklyTrend = (transactions: Transaction[]) => {
   });
 };
 
-export const getBudgetProgress = (budgets: Budget[], transactions: Transaction[], categories: Category[], month = getCurrentMonthKey()) =>
-  budgets
+export const getBudgetProgress = (budgets: Budget[], transactions: Transaction[], categories: Category[], month = getCurrentMonthKey()) => {
+  let overallSpent = 0
+  let overallLimit = 0
+  const budgetProgress = budgets
     .filter((budget) => budget.month === month)
     .map((budget) => {
       const spent = transactions
@@ -69,7 +71,10 @@ export const getBudgetProgress = (budgets: Budget[], transactions: Transaction[]
 
       const categoryName = budget.categoryId
         ? categories.find((category) => category.id === budget.categoryId)?.name ?? "Unknown"
-        : "Overall";
+        : "Misc";
+
+      overallSpent += spent;
+      overallLimit += budget.limitAmount;
 
       return {
         ...budget,
@@ -79,4 +84,19 @@ export const getBudgetProgress = (budgets: Budget[], transactions: Transaction[]
         progress: budget.limitAmount === 0 ? 0 : spent / budget.limitAmount,
       };
     })
-    .sort((left, right) => Number(right.progress > 1) - Number(left.progress > 1));
+    .sort((left, right) => Number(right.progress > 1) - Number(left.progress > 1))
+    if (overallLimit > 0) {
+      budgetProgress.unshift({
+        id: -1,
+        categoryId: null,
+        month,
+        limitAmount: overallLimit,
+        warningThreshold: 0.8,
+        categoryName: "Overall",
+        spent: overallSpent,
+        remaining: overallLimit - overallSpent,
+        progress: overallSpent / overallLimit,
+      })
+    }
+  return budgetProgress;
+};

@@ -61,7 +61,6 @@ export const BudgetScreen = () => {
           style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
         />
         <View style={styles.categoryRow}>
-          <BudgetPill label="Overall" active={selectedCategory === null} onPress={() => setSelectedCategory(null)} />
           {categories.map((category) => (
             <BudgetPill
               key={category.id}
