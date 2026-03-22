@@ -10,7 +10,7 @@ import { RootStackParamList, TabParamList } from "../navigation/AppNavigator";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { selectFilteredTransactions, setFilters } from "../store/transactionsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { formatDisplayDate, getCurrentMonthKey } from "../utils/date";
+import { formatDisplayDate, getCurrentMonthKey, formatCurrency } from "../utils/date";
 import { CompositeScreenProps } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { TransactionType } from "../types";
@@ -66,7 +66,10 @@ export const TransactionsScreen = ({ navigation }: Props) => {
         {groupedTransactions.length > 0 ? (
           groupedTransactions.map((group) => (
             <View key={group.title} style={styles.group}>
-              <Text style={[styles.groupTitle, { color: theme.colors.subtext }]}>{group.title}</Text>
+              <View style={styles.drawerHeader}>
+                <Text style={[styles.groupTitle, { color: theme.colors.subtext }]}>{group.title}</Text>
+                <Text style={[styles.groupTitle, { color: theme.colors.primary }]}>{formatCurrency(group.amount)}</Text>
+              </View> 
               <View style={styles.groupItems}>
                 {group.items.map((transaction) => (
                   <TransactionRow
@@ -184,16 +187,22 @@ const FilterPill = ({
 
 const groupTransactionsByDate = (transactions: ReturnType<typeof selectFilteredTransactions>) => {
   const groups = new Map<string, ReturnType<typeof selectFilteredTransactions>>();
+  const groupTransactions = new Map<string, number>();
 
   for (const transaction of transactions) {
     const title = getDateGroupTitle(transaction.date);
     const current = groups.get(title) ?? [];
     groups.set(title, [...current, transaction]);
+
+    // Amount
+    const currentAmount = groupTransactions.get(title) ?? 0;
+    groupTransactions.set(title, currentAmount + transaction.amount);
   }
 
   return Array.from(groups.entries()).map(([title, items]) => ({
     title,
     items,
+    amount: groupTransactions.get(title) || 0,
   }));
 };
 

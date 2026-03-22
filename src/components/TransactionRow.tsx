@@ -36,7 +36,7 @@ export const TransactionRow = ({
           {transaction.type === "income" ? "+" : "-"}
           {formatCurrency(transaction.amount)}
         </Text>
-        <Text style={[styles.date, { color: theme.colors.subtext }]}>{formatDisplayDate(transaction.date)}</Text>
+        {/* <Text style={[styles.date, { color: theme.colors.subtext }]}>{formatDisplayDate(transaction.date)}</Text> */}
       </View>
     </Pressable>
   );
