@@ -64,7 +64,7 @@ export const ReportsScreen = () => {
       <SectionCard title="Monthly summary" subtitle="Current month">
         <InsightRow label="Monthly expenses" value={formatCurrency(totalExpenses.expenses)} />
         <InsightRow label="Current week expenses" value={formatCurrency(totalExpenses.currentWeekExpenses)} />
-        <InsightRow label="Total income" value={formatCurrency(totalExpenses.expenses)} />
+        <InsightRow label="Total budget" value={formatCurrency(totalBudgetLimit)} />
         <InsightRow label="Total balance" value={formatCurrency(totalBudgetLimit - totalExpenses.expenses)} />
         <InsightRow label="Top category" value={breakdown[0]?.name ?? "No expense data"} />
       </SectionCard>
