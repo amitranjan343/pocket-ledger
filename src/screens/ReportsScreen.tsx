@@ -7,7 +7,7 @@ import { EmptyState } from "../components/EmptyState";
 import { useAppSelector } from "../store/hooks";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { formatCurrency, getCurrentMonthKey } from "../utils/date";
-import { calculateTotals, getCategoryBreakdown, getMonthlyExpenseTotal, getWeeklyTrend } from "../utils/finance";
+import { calculateExpenses, getCategoryBreakdown, getWeeklyTrend, calculateTotalBudgetLimit } from "../utils/finance";
 
 const chartWidth = Dimensions.get("window").width - 68;
 
@@ -15,11 +15,13 @@ export const ReportsScreen = () => {
   const { theme } = useAppTheme();
   const transactions = useAppSelector((state) => state.transactions.items);
   const categories = useAppSelector((state) => state.categories.items);
+  const budgets = useAppSelector((state) => state.budgets.items);
   const weeklyTrend = getWeeklyTrend(transactions);
   const month = getCurrentMonthKey();
-  const monthlyTotal = getMonthlyExpenseTotal(transactions, month);
+  // const monthlyTotal = getMonthlyExpenseTotal(transactions, month);
   const breakdown = getCategoryBreakdown(transactions, categories, month);
-  const totals = calculateTotals(transactions);
+  const totalExpenses = calculateExpenses(transactions);
+  const totalBudgetLimit = calculateTotalBudgetLimit(budgets);
 
   return (
     <ScreenContainer>
@@ -60,9 +62,10 @@ export const ReportsScreen = () => {
       </SectionCard>
 
       <SectionCard title="Monthly summary" subtitle="Current month">
-        <InsightRow label="Monthly expenses" value={formatCurrency(monthlyTotal)} />
-        <InsightRow label="Total income" value={formatCurrency(totals.income)} />
-        <InsightRow label="Total balance" value={formatCurrency(totals.balance)} />
+        <InsightRow label="Monthly expenses" value={formatCurrency(totalExpenses.expenses)} />
+        <InsightRow label="Current week expenses" value={formatCurrency(totalExpenses.currentWeekExpenses)} />
+        <InsightRow label="Total income" value={formatCurrency(totalExpenses.expenses)} />
+        <InsightRow label="Total balance" value={formatCurrency(totalBudgetLimit - totalExpenses.expenses)} />
         <InsightRow label="Top category" value={breakdown[0]?.name ?? "No expense data"} />
       </SectionCard>
 

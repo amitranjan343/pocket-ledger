@@ -6,8 +6,8 @@ import { SectionCard } from "../components/SectionCard";
 import { SummaryCard } from "../components/SummaryCard";
 import { useAppSelector } from "../store/hooks";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { calculateTotals, getCategoryBreakdown, getMonthlyExpenseTotal } from "../utils/finance";
-import { formatCurrency, getCurrentMonthKey, getMonthLabel } from "../utils/date";
+import { calculateExpenses, getCategoryBreakdown, calculateTotalBudgetLimit, getDashboardHighlights } from "../utils/finance";
+import { formatCurrency, formatDisplayDate, getCurrentMonthKey, getMonthLabel } from "../utils/date";
 import { EmptyState } from "../components/EmptyState";
 
 const chartWidth = Dimensions.get("window").width - 68;
@@ -16,10 +16,27 @@ export const DashboardScreen = () => {
   const { theme } = useAppTheme();
   const transactions = useAppSelector((state) => state.transactions.items);
   const categories = useAppSelector((state) => state.categories.items);
+  const budgets = useAppSelector((state) => state.budgets.items);
   const monthKey = getCurrentMonthKey();
-  const totals = calculateTotals(transactions);
-  const currentMonthExpenses = getMonthlyExpenseTotal(transactions, monthKey);
+  const totalExpenses = calculateExpenses(transactions);
+  const totalBudgetLimit = calculateTotalBudgetLimit(budgets);
   const breakdown = getCategoryBreakdown(transactions, categories, monthKey);
+  const highlights = getDashboardHighlights(transactions, categories, monthKey);
+  const balance = totalBudgetLimit - totalExpenses.expenses;
+  const highlightItems = [
+    { label: "Net balance", value: formatCurrency(balance) },
+    { label: "Top category", value: breakdown[0]?.name ?? "None yet" },
+    { label: "Top spending category", value: highlights.topSpendingCategory },
+    { label: "Min spending category", value: highlights.minSpendingCategory },
+    {
+      label: "Max spending date",
+      value: highlights.maxSpendingDate ? formatDisplayDate(highlights.maxSpendingDate) : "No expense data",
+    },
+    {
+      label: "Max spending amount",
+      value: highlights.maxSpendingAmount > 0 ? formatCurrency(highlights.maxSpendingAmount) : "No expense data",
+    },
+  ];
 
   return (
     <ScreenContainer>
@@ -31,10 +48,10 @@ export const DashboardScreen = () => {
       </View>
 
       <View style={styles.summaryGrid}>
-        <SummaryCard label="Total balance" value={formatCurrency(totals.balance)} accent={theme.colors.primary} />
-        <SummaryCard label="Income" value={formatCurrency(totals.income)} accent={theme.colors.success} />
-        <SummaryCard label="Expenses" value={formatCurrency(totals.expenses)} accent={theme.colors.danger} />
-        <SummaryCard label="This month" value={formatCurrency(currentMonthExpenses)} />
+        <SummaryCard label="Total balance" value={formatCurrency(balance)} accent={theme.colors.primary} />
+        <SummaryCard label="Budget limit" value={formatCurrency(totalBudgetLimit)} accent={theme.colors.success} />
+        <SummaryCard label="Expenses" value={formatCurrency(totalExpenses.expenses)} accent={theme.colors.danger} />
+        <SummaryCard label="This week" value={formatCurrency(totalExpenses.currentWeekExpenses)} />
       </View>
 
       <SectionCard title="Spending mix" subtitle="Current month category split">
@@ -64,20 +81,12 @@ export const DashboardScreen = () => {
       </SectionCard>
 
       <SectionCard title="Highlights" subtitle="Quick read on your current position">
-        <View style={styles.highlightRow}>
-          <Text style={[styles.highlightLabel, { color: theme.colors.subtext }]}>Net balance</Text>
-          <Text style={[styles.highlightValue, { color: theme.colors.text }]}>{formatCurrency(totals.balance)}</Text>
-        </View>
-        <View style={styles.highlightRow}>
-          <Text style={[styles.highlightLabel, { color: theme.colors.subtext }]}>Income to expense ratio</Text>
-          <Text style={[styles.highlightValue, { color: theme.colors.text }]}>
-            {totals.expenses === 0 ? "Healthy" : `${(totals.income / totals.expenses).toFixed(1)}x`}
-          </Text>
-        </View>
-        <View style={styles.highlightRow}>
-          <Text style={[styles.highlightLabel, { color: theme.colors.subtext }]}>Top category</Text>
-          <Text style={[styles.highlightValue, { color: theme.colors.text }]}>{breakdown[0]?.name ?? "None yet"}</Text>
-        </View>
+        {highlightItems.map((item) => (
+          <View key={item.label} style={styles.highlightRow}>
+            <Text style={[styles.highlightLabel, { color: theme.colors.subtext }]}>{item.label}</Text>
+            <Text style={[styles.highlightValue, { color: theme.colors.text }]}>{item.value}</Text>
+          </View>
+        ))}
       </SectionCard>
     </ScreenContainer>
   );
