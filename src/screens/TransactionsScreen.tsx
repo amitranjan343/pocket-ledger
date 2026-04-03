@@ -195,8 +195,9 @@ const groupTransactionsByDate = (transactions: ReturnType<typeof selectFilteredT
     groups.set(title, [...current, transaction]);
 
     // Amount
-    const currentAmount = groupTransactions.get(title) ?? 0;
-    groupTransactions.set(title, currentAmount + transaction.amount);
+    let currentAmount = groupTransactions.get(title) ?? 0;
+    currentAmount = transaction.type === "expense" ? currentAmount + transaction.amount : currentAmount - transaction.amount;
+    groupTransactions.set(title, currentAmount);
   }
 
   return Array.from(groups.entries()).map(([title, items]) => ({

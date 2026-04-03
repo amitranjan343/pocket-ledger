@@ -90,7 +90,7 @@ export const BudgetScreen = () => {
                     style={[
                       styles.progressFill,
                       {
-                        width: `${Math.min(item.progress * 100, 100)}%`,
+                        width: `${item.progress > 0 ? Math.min(item.progress * 100, 100) : 0}%`,
                         backgroundColor: alertColor,
                       },
                     ]}

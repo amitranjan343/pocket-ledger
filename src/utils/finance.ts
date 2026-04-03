@@ -1,6 +1,9 @@
 import { Budget, Category, Transaction } from "../types";
 import { getCurrentMonthKey, getLast7Dates, getMonthKey } from "./date";
 
+const getMonthlyTransactions = (transactions: Transaction[], month: string) =>
+  transactions.filter((transaction) => getMonthKey(transaction.date) === month);
+
 const getMonthlyExpenseTransactions = (transactions: Transaction[], month: string) =>
   transactions.filter((transaction) => transaction.type === "expense" && getMonthKey(transaction.date) === month);
 
@@ -13,15 +16,23 @@ export const calculateExpenses = (transactions: Transaction[], month = getCurren
   const endOfWeek = new Date(startOfWeek);
   endOfWeek.setDate(startOfWeek.getDate() + 7);
 
-  const monthlyExpenses = getMonthlyExpenseTransactions(transactions, month);
+  const monthlyExpenses = getMonthlyTransactions(transactions, month);
 
-  const expenses = monthlyExpenses.reduce((sum, transaction) => sum + transaction.amount, 0);
+  const expenses = monthlyExpenses.reduce((sum, transaction) => {
+    if (transaction.type === "expense") 
+      return sum + transaction.amount;
+    return sum - transaction.amount; 
+  }, 0);
   const currentWeekExpenses = monthlyExpenses
     .filter((transaction) => {
       const transactionDate = new Date(transaction.date);
       return transactionDate >= startOfWeek && transactionDate < endOfWeek;
     })
-    .reduce((sum, transaction) => sum + transaction.amount, 0);
+    .reduce((sum, transaction) => {
+      if (transaction.type === "expense")
+        return sum + transaction.amount;
+      return sum - transaction.amount; 
+    }, 0);
 
   return {
     expenses,
@@ -38,13 +49,18 @@ export const calculateTotalBudgetLimit = (budgets: Budget[], month = getCurrentM
 //     .reduce((sum, transaction) => sum + transaction.amount, 0);
 
 export const getCategoryBreakdown = (transactions: Transaction[], categories: Category[], month = getCurrentMonthKey()) => {
-  const expenseTransactions = getMonthlyExpenseTransactions(transactions, month);
+  const expenseTransactions = getMonthlyTransactions(transactions, month);
 
   return categories
     .map((category) => {
       const total = expenseTransactions
         .filter((transaction) => transaction.categoryId === category.id)
-        .reduce((sum, transaction) => sum + transaction.amount, 0);
+        .reduce((sum, transaction) => {
+          if (transaction.type === "expense") {
+            return sum + transaction.amount;
+          }
+          return sum - transaction.amount;
+        }, 0);
 
       return {
         name: category.name,
@@ -92,30 +108,67 @@ export const getWeeklyTrend = (transactions: Transaction[]) => {
 export const getBudgetProgress = (budgets: Budget[], transactions: Transaction[], categories: Category[], month = getCurrentMonthKey()) => {
   let overallSpent = 0
   let overallLimit = 0
-  const budgetProgress = budgets
-    .filter((budget) => budget.month === month)
-    .map((budget) => {
-      const spent = transactions
-        .filter((transaction) => transaction.type === "expense" && getMonthKey(transaction.date) === month)
-        .filter((transaction) => (budget.categoryId ? transaction.categoryId === budget.categoryId : true))
-        .reduce((sum, transaction) => sum + transaction.amount, 0);
-
-      const categoryName = budget.categoryId
-        ? categories.find((category) => category.id === budget.categoryId)?.name ?? "Unknown"
-        : "Misc";
+  let transactionByCategory: Record<number, number> = {};
+  const monthlytransactions = getMonthlyTransactions(transactions, month)
+  monthlytransactions.forEach((transaction) => {
+    if (transaction.type === "expense") {
+      transactionByCategory[transaction.categoryId] = (transactionByCategory[transaction.categoryId] ?? 0) + transaction.amount;
+    } else {
+      transactionByCategory[transaction.categoryId] = (transactionByCategory[transaction.categoryId] ?? 0) - transaction.amount;
+    }
+  });
+  const budgetProgress = categories
+    .map((category, idx) => {
+      let categoryBudget = budgets.find((budget) => budget.categoryId === category.id && budget.month === month);
+      if (!categoryBudget)
+        categoryBudget = {
+          id: -1 * (idx + 1),   // Generate a unique negative ID for unsaved budgets
+          categoryId: category.id,
+          month,
+          limitAmount: 0,
+          warningThreshold: 0.8,
+        };
+      const spent = transactionByCategory[category.id] ?? 0;
 
       overallSpent += spent;
-      overallLimit += budget.limitAmount;
-
+      overallLimit += categoryBudget.limitAmount;
       return {
-        ...budget,
-        categoryName,
+        ...categoryBudget,
+        categoryName: category.name,
         spent,
-        remaining: budget.limitAmount - spent,
-        progress: budget.limitAmount === 0 ? 0 : spent / budget.limitAmount,
+        remaining: categoryBudget.limitAmount - spent,
+        progress: categoryBudget.limitAmount === 0 ? 0 : spent / categoryBudget.limitAmount,
       };
     })
-    .sort((left, right) => Number(right.progress > 1) - Number(left.progress > 1))
+    .sort((left, right) => Number(right.progress > 1) - Number(left.progress > 1));
+  // const budgetProgress = budgets
+  //   .filter((budget) => budget.month === month)
+  //   .map((budget) => {
+  //     const spent = getMonthlyTransactions(transactions, month)
+  //       .filter((transaction) => (budget.categoryId ? transaction.categoryId === budget.categoryId : true))
+  //       .reduce((sum, transaction) => { 
+  //         if (transaction.type === "expense") {
+  //           return sum + transaction.amount;
+  //         }
+  //         return sum - transaction.amount; 
+  //       }, 0);
+
+  //     const categoryName = budget.categoryId
+  //       ? categories.find((category) => category.id === budget.categoryId)?.name ?? "Unknown"
+  //       : "Misc";
+
+  //     overallSpent += spent;
+  //     overallLimit += budget.limitAmount;
+
+  //     return {
+  //       ...budget,
+  //       categoryName,
+  //       spent,
+  //       remaining: budget.limitAmount - spent,
+  //       progress: budget.limitAmount === 0 ? 0 : spent / budget.limitAmount,
+  //     };
+  //   })
+  //   .sort((left, right) => Number(right.progress > 1) - Number(left.progress > 1))
     if (overallLimit > 0) {
       budgetProgress.unshift({
         id: -1,
