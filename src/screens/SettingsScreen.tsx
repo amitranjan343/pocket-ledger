@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Alert, DevSettings, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
+import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { AppBanner } from "../components/AppBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
@@ -69,6 +70,7 @@ export const SettingsScreen = () => {
   const [icon, setIcon] = useState(iconOptions[0]);
   const [color, setColor] = useState(colorOptions[0]);
   const [monthPickerVisible, setMonthPickerVisible] = useState(false);
+  const [confirmDataSourceMode, setConfirmDataSourceMode] = useState<"real" | "dummy" | null>(null);
   const [downloadMessage, setDownloadMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
   const [categoryMessage, setCategoryMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
   const [dataSourceMessage, setDataSourceMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
@@ -181,21 +183,34 @@ export const SettingsScreen = () => {
       return;
     }
 
-    const proceed = () => void executeDataSourceSwitch(nextMode);
-
     if (settings.biometricEnabled) {
-      Alert.alert(
-        "Switch data source?",
-        "Switching data source will restart the app and may affect your session. Continue?",
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Continue", onPress: proceed },
-        ],
-      );
+      void (async () => {
+        try {
+          const compatible = await LocalAuthentication.hasHardwareAsync();
+          const enrolled = await LocalAuthentication.isEnrolledAsync();
+
+          if (!compatible || !enrolled) {
+            setDataSourceMessage({ text: "Biometric confirmation is unavailable on this device.", tone: "error" });
+            return;
+          }
+
+          const result = await LocalAuthentication.authenticateAsync({
+            promptMessage: "Confirm data source switch",
+            cancelLabel: "Cancel",
+          });
+
+          if (result.success) {
+            await executeDataSourceSwitch(nextMode);
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Unable to verify biometrics.";
+          setDataSourceMessage({ text: message, tone: "error" });
+        }
+      })();
       return;
     }
 
-    proceed();
+    setConfirmDataSourceMode(nextMode);
   };
 
   const onResetDummyData = () => {
@@ -435,6 +450,43 @@ export const SettingsScreen = () => {
             </View>
           </View>
         </Modal>
+
+        <Modal
+          transparent
+          visible={confirmDataSourceMode !== null}
+          animationType="fade"
+          onRequestClose={() => setConfirmDataSourceMode(null)}
+        >
+          <View style={styles.confirmOverlay}>
+            <Pressable style={styles.backdrop} onPress={() => setConfirmDataSourceMode(null)}>
+              <BlurView
+                intensity={100}
+                tint={theme.isDark ? "dark" : "light"}
+                style={StyleSheet.absoluteFillObject}
+              />
+            </Pressable>
+            <View style={[styles.confirmCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+              <Text style={[styles.confirmTitle, { color: theme.colors.text }]}>Switch data source?</Text>
+              <Text style={[styles.confirmText, { color: theme.colors.subtext }]}>
+                Switching data source will restart the app and may affect your session. Continue?
+              </Text>
+              <View style={styles.confirmActions}>
+                <PrimaryButton title="Cancel" variant="secondary" onPress={() => setConfirmDataSourceMode(null)} />
+                <PrimaryButton
+                  title="Continue"
+                  onPress={() => {
+                    if (!confirmDataSourceMode) {
+                      return;
+                    }
+                    const nextMode = confirmDataSourceMode;
+                    setConfirmDataSourceMode(null);
+                    void executeDataSourceSwitch(nextMode);
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+        </Modal>
       </ScreenContainer>
     </View>
   );
@@ -591,6 +643,33 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: "700",
+  },
+  confirmOverlay: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  confirmCard: {
+    width: "100%",
+    borderWidth: 1,
+    borderRadius: 24,
+    padding: 20,
+    gap: 12,
+  },
+  confirmTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  confirmText: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  confirmActions: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 4,
+    justifyContent: "space-between"
   },
   optionRow: {
     flexDirection: "row",
