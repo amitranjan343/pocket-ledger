@@ -1,14 +1,13 @@
 import React, { useState } from "react";
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
-import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addCategory } from "../store/categoriesSlice";
-import { saveSettings, selectAvailableMonths, selectIsReadOnlyMode, setSelectedMonth } from "../store/settingsSlice";
+import { saveSettings, selectAvailableMonths, setSelectedMonth } from "../store/settingsSlice";
 import { ThemePreference } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { buildMonthlyExportCsv } from "../utils/csv";
@@ -62,10 +61,10 @@ export const SettingsScreen = () => {
   const transactions = useAppSelector((state) => state.transactions.items);
   const budgets = useAppSelector((state) => state.budgets.items);
   const availableMonths = useAppSelector(selectAvailableMonths);
-  const isReadOnly = useAppSelector(selectIsReadOnlyMode);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState(iconOptions[0]);
   const [color, setColor] = useState(colorOptions[0]);
+  const [monthPickerVisible, setMonthPickerVisible] = useState(false);
 
   const updateBiometric = async (enabled: boolean) => {
     if (enabled) {
@@ -80,10 +79,6 @@ export const SettingsScreen = () => {
   };
 
   const submitCategory = async () => {
-    if (isReadOnly) {
-      return;
-    }
-
     if (!name.trim()) {
       Alert.alert("Enter a category name");
       return;
@@ -117,8 +112,6 @@ export const SettingsScreen = () => {
 
   return (
     <ScreenContainer>
-      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(settings.selectedMonth)} data in read-only mode.`} /> : null}
-
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Settings</Text>
         <Text style={[styles.caption, { color: theme.colors.subtext }]}>
@@ -127,28 +120,21 @@ export const SettingsScreen = () => {
       </View>
 
       <SectionCard title="Month view" subtitle="Switch between the current month and historical snapshots">
-        <View style={styles.monthList}>
-          {availableMonths.map((month) => {
-            const active = settings.selectedMonth === month;
-            const isCurrent = month === getCurrentMonthKey();
-            return (
-              <Pressable
-                key={month}
-                onPress={() => void dispatch(setSelectedMonth(month))}
-                style={[styles.monthOption, { backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface }]}
-              >
-                <View style={styles.monthOptionText}>
-                  <Text style={{ color: active ? "#FFFFFF" : theme.colors.text, fontWeight: "700" }}>{getMonthLabel(month)}</Text>
-                  <Text style={{ color: active ? "rgba(255,255,255,0.85)" : theme.colors.subtext, fontSize: 12 }}>
-                    {isCurrent ? "Editable current month" : "Read-only historical view"}
-                  </Text>
-                </View>
-                {active ? <Ionicons name="checkmark-outline" size={18} color="#FFFFFF" /> : null}
-              </Pressable>
-            );
-          })}
-
-          {isReadOnly ? <PrimaryButton title="Export CSV" variant="secondary" onPress={() => void exportSelectedMonthCsv()} /> : null}
+        <View style={styles.monthPickerWrap}>
+          <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Selected month</Text>
+          <Pressable
+            onPress={() => setMonthPickerVisible(true)}
+            style={[styles.monthSelector, { backgroundColor: theme.colors.mutedSurface, borderColor: theme.colors.border }]}
+          >
+            <View style={styles.monthOptionText}>
+              <Text style={[styles.monthSelectorTitle, { color: theme.colors.text }]}>{getMonthLabel(settings.selectedMonth)}</Text>
+              <Text style={[styles.monthSelectorMeta, { color: theme.colors.subtext }]}>
+                {settings.selectedMonth === getCurrentMonthKey() ? "Current month view" : "Historical month view"}
+              </Text>
+            </View>
+            <Ionicons name="chevron-down-outline" size={18} color={theme.colors.subtext} />
+          </Pressable>
+          <PrimaryButton title="Export CSV" variant="secondary" onPress={() => void exportSelectedMonthCsv()} />
         </View>
       </SectionCard>
 
@@ -159,15 +145,8 @@ export const SettingsScreen = () => {
             return (
               <Pressable
                 key={preference}
-                disabled={isReadOnly}
                 onPress={() => void dispatch(saveSettings({ ...settings, themePreference: preference }))}
-                style={[
-                  styles.segment,
-                  {
-                    backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface,
-                    opacity: isReadOnly ? 0.55 : 1,
-                  },
-                ]}
+                style={[styles.segment, { backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface }]}
               >
                 <Text style={{ color: active ? "#FFFFFF" : theme.colors.text, fontWeight: "700" }}>{preference}</Text>
               </Pressable>
@@ -185,7 +164,6 @@ export const SettingsScreen = () => {
           <Switch
             value={settings.biometricEnabled}
             onValueChange={(value) => void updateBiometric(value)}
-            disabled={isReadOnly}
             trackColor={{ true: theme.colors.primary }}
           />
         </View>
@@ -197,7 +175,6 @@ export const SettingsScreen = () => {
           onChangeText={setName}
           placeholder="Category name"
           placeholderTextColor={theme.colors.subtext}
-          editable={!isReadOnly}
           style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
         />
         <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose an icon</Text>
@@ -205,12 +182,8 @@ export const SettingsScreen = () => {
           {iconOptions.map((option) => (
             <Pressable
               key={option}
-              disabled={isReadOnly}
               onPress={() => setIcon(option)}
-              style={[
-                styles.iconChip,
-                { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface, opacity: isReadOnly ? 0.55 : 1 },
-              ]}
+              style={[styles.iconChip, { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface }]}
             >
               <Ionicons name={option as keyof typeof Ionicons.glyphMap} size={18} color={icon === option ? "#FFFFFF" : theme.colors.text} />
             </Pressable>
@@ -221,21 +194,59 @@ export const SettingsScreen = () => {
           {colorOptions.map((option) => (
             <Pressable
               key={option}
-              disabled={isReadOnly}
               onPress={() => setColor(option)}
               style={[
                 styles.colorChip,
                 {
                   backgroundColor: option,
                   borderColor: color === option ? theme.colors.text : "transparent",
-                  opacity: isReadOnly ? 0.55 : 1,
                 },
               ]}
             />
           ))}
         </ScrollView>
-        <PrimaryButton title="Add Category" onPress={() => void submitCategory()} disabled={isReadOnly} />
+        <PrimaryButton title="Add Category" onPress={() => void submitCategory()} />
       </SectionCard>
+
+      <Modal transparent visible={monthPickerVisible} animationType="slide" onRequestClose={() => setMonthPickerVisible(false)}>
+        <View style={styles.modalWrap}>
+          <Pressable style={styles.backdrop} onPress={() => setMonthPickerVisible(false)} />
+          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Choose month</Text>
+              <Pressable onPress={() => setMonthPickerVisible(false)}>
+                <Ionicons name="close-outline" size={24} color={theme.colors.text} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {availableMonths.map((month) => {
+                const active = settings.selectedMonth === month;
+                const isCurrent = month === getCurrentMonthKey();
+
+                return (
+                  <Pressable
+                    key={month}
+                    onPress={() => {
+                      void dispatch(setSelectedMonth(month));
+                      setMonthPickerVisible(false);
+                    }}
+                    style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
+                  >
+                    <View style={styles.monthOptionText}>
+                      <Text style={[styles.optionText, { color: theme.colors.text }]}>{getMonthLabel(month)}</Text>
+                      <Text style={[styles.optionMeta, { color: theme.colors.subtext }]}>
+                        {isCurrent ? "Current month view" : "Historical month view"}
+                      </Text>
+                    </View>
+                    {active ? <Ionicons name="checkmark-outline" size={18} color={theme.colors.primary} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 };
@@ -300,11 +311,12 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingRight: 6,
   },
-  monthList: {
+  monthPickerWrap: {
     gap: 10,
   },
-  monthOption: {
-    borderRadius: 18,
+  monthSelector: {
+    borderRadius: 16,
+    borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 14,
     flexDirection: "row",
@@ -315,6 +327,13 @@ const styles = StyleSheet.create({
   monthOptionText: {
     flex: 1,
     gap: 2,
+  },
+  monthSelectorTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  monthSelectorMeta: {
+    fontSize: 12,
   },
   iconChip: {
     width: 44,
@@ -328,5 +347,47 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 999,
     borderWidth: 2,
+  },
+  modalWrap: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.28)",
+  },
+  modalCard: {
+    maxHeight: "70%",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 24,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  optionText: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  optionMeta: {
+    fontSize: 12,
   },
 });
