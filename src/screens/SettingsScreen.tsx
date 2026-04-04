@@ -65,7 +65,8 @@ export const SettingsScreen = () => {
   const [icon, setIcon] = useState(iconOptions[0]);
   const [color, setColor] = useState(colorOptions[0]);
   const [monthPickerVisible, setMonthPickerVisible] = useState(false);
-  const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
+  const [downloadMessage, setDownloadMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
+  const [categoryMessage, setCategoryMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
   useEffect(() => {
     if (!downloadMessage) {
@@ -75,6 +76,15 @@ export const SettingsScreen = () => {
     const timeout = setTimeout(() => setDownloadMessage(null), 2800);
     return () => clearTimeout(timeout);
   }, [downloadMessage]);
+
+  useEffect(() => {
+    if (!categoryMessage) {
+      return;
+    }
+
+    const timeout = setTimeout(() => setCategoryMessage(null), 2800);
+    return () => clearTimeout(timeout);
+  }, [categoryMessage]);
 
   const updateBiometric = async (enabled: boolean) => {
     if (enabled) {
@@ -89,20 +99,30 @@ export const SettingsScreen = () => {
   };
 
   const submitCategory = async () => {
-    if (!name.trim()) {
-      Alert.alert("Enter a category name");
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setCategoryMessage({ text: "Enter a category name", tone: "error" });
+      return;
+    }
+
+    const duplicateCategory = categories.some((category) => category.name.trim().toLowerCase() === trimmedName.toLowerCase());
+    if (duplicateCategory) {
+      setCategoryMessage({ text: "Category already exists", tone: "error" });
       return;
     }
 
     await dispatch(
       addCategory({
-        name: name.trim(),
+        name: trimmedName,
         icon,
         color,
       }),
     );
 
     setName("");
+    setIcon(iconOptions[0]);
+    setColor(colorOptions[0]);
+    setCategoryMessage({ text: `${trimmedName} added`, tone: "success" });
   };
 
   const exportSelectedMonthCsv = async () => {
@@ -114,10 +134,10 @@ export const SettingsScreen = () => {
         categories,
       });
 
-      setDownloadMessage(`${fileName} downloaded`);
+      setDownloadMessage({ text: `${fileName} downloaded`, tone: "success" });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to save the CSV file.";
-      Alert.alert("Export failed", message);
+      setDownloadMessage({ text: message, tone: "error" });
     }
   };
 
@@ -147,6 +167,16 @@ export const SettingsScreen = () => {
               <Ionicons name="chevron-down-outline" size={18} color={theme.colors.subtext} />
             </Pressable>
             <PrimaryButton title="Export CSV" variant="secondary" onPress={() => void exportSelectedMonthCsv()} />
+            {downloadMessage ? (
+              <Text
+                style={[
+                  styles.inlineMessage,
+                  { color: downloadMessage.tone === "error" ? theme.colors.danger : theme.colors.success },
+                ]}
+              >
+                {downloadMessage.text}
+              </Text>
+            ) : null}
           </View>
         </SectionCard>
 
@@ -182,6 +212,30 @@ export const SettingsScreen = () => {
         </SectionCard>
 
         <SectionCard title="Custom categories" subtitle={`You currently have ${categories.length} categories`}>
+          <View style={styles.categoryList}>
+            {categories.map((category) => (
+              <View
+                key={category.id}
+                style={[
+                  styles.categoryPreview,
+                  {
+                    backgroundColor: theme.colors.mutedSurface,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <View style={[styles.categoryPreviewIcon, { backgroundColor: category.color }]}>
+                  <Ionicons
+                    name={(category.icon as keyof typeof Ionicons.glyphMap) ?? "pricetag-outline"}
+                    size={16}
+                    color="#FFFFFF"
+                  />
+                </View>
+                <Text style={[styles.categoryPreviewText, { color: theme.colors.text }]}>{category.name}</Text>
+              </View>
+            ))}
+          </View>
+
           <TextInput
             value={name}
             onChangeText={setName}
@@ -217,7 +271,17 @@ export const SettingsScreen = () => {
               />
             ))}
           </ScrollView>
-          <PrimaryButton title="Add Category" onPress={() => void submitCategory()} />
+          <PrimaryButton title="Add Category" onPress={() => void submitCategory()} disabled={!name.trim()} />
+          {categoryMessage ? (
+            <Text
+              style={[
+                styles.inlineMessage,
+                { color: categoryMessage.tone === "error" ? theme.colors.danger : theme.colors.success },
+              ]}
+            >
+              {categoryMessage.text}
+            </Text>
+          ) : null}
         </SectionCard>
 
         <Modal transparent visible={monthPickerVisible} animationType="slide" onRequestClose={() => setMonthPickerVisible(false)}>
@@ -260,12 +324,6 @@ export const SettingsScreen = () => {
           </View>
         </Modal>
       </ScreenContainer>
-
-      {downloadMessage ? (
-        <View style={styles.toastWrap} pointerEvents="none">
-          <Text style={[styles.toastText, { color: theme.colors.subtext }]}>{downloadMessage}</Text>
-        </View>
-      ) : null}
     </View>
   );
 };
@@ -316,6 +374,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 14,
     fontSize: 15,
+  },
+  categoryList: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  categoryPreview: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  categoryPreviewIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  categoryPreviewText: {
+    fontSize: 13,
+    fontWeight: "700",
   },
   pickerLabel: {
     fontSize: 13,
@@ -412,19 +495,13 @@ const styles = StyleSheet.create({
   optionMeta: {
     fontSize: 12,
   },
-  toastWrap: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 20,
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.1)",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 999,
-  },
-  toastText: {
-    fontSize: 14,
-    fontWeight: "800",
+  inlineMessage: {
+    fontSize: 10,
+    fontWeight: "700",
+    lineHeight: 20,
+    textAlign: "center",
+    alignSelf: "center",
+    fontStyle: "italic",
+    marginTop: 4,
   },
 });

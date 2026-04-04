@@ -1,8 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { financeService } from "../services/financeService";
 import { Category } from "../types";
-import { RootState } from ".";
-import { selectIsReadOnlyMode } from "./settingsSlice";
 
 interface CategoriesState {
   items: Category[];
@@ -16,9 +14,6 @@ export const loadCategories = createAsyncThunk("categories/load", financeService
 export const addCategory = createAsyncThunk(
   "categories/add",
   async (category: Omit<Category, "id" | "isDefault">) => financeService.addCategory(category),
-  {
-    condition: (_, { getState }) => !selectIsReadOnlyMode(getState() as RootState),
-  },
 );
 
 const categoriesSlice = createSlice({
