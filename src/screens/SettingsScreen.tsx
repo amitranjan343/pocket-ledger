@@ -418,9 +418,13 @@ const styles = StyleSheet.create({
     right: 16,
     bottom: 20,
     alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.1)",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 999,
   },
   toastText: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "800",
   },
 });
