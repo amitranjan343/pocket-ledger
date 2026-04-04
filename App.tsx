@@ -26,7 +26,7 @@ function AppBootstrap() {
 
   useEffect(() => {
     const prepare = async () => {
-      await initializeDatabase();
+      await initializeDatabase(true);
       await dispatch(bootstrapApp());
       setReady(true);
     };

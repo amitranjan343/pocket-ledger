@@ -1,5 +1,6 @@
 import * as SQLite from "expo-sqlite";
-import { seedBudgets, seedCategories, seedSettings, seedTransactions } from "../utils/seed";
+import {  seedCategories, seedSettings } from "../utils/seed";
+import { seedBudgets, seedTransactions } from "../utils/dummy_data";
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -11,7 +12,7 @@ export const getDatabase = async () => {
   return database;
 };
 
-export const initializeDatabase = async () => {
+export const initializeDatabase = async (add_dummy:boolean = false) => {
   const db = await getDatabase();
 
   await db.execAsync(`
@@ -81,18 +82,20 @@ export const initializeDatabase = async () => {
     return accumulator;
   }, {});
 
-  for (const transaction of seedTransactions(categoryMap)) {
-    await db.runAsync(
-      "INSERT INTO transactions (amount, categoryId, date, notes, type) VALUES (?, ?, ?, ?, ?)",
-      [transaction.amount, transaction.categoryId, transaction.date, transaction.notes, transaction.type],
-    );
-  }
-
-  for (const budget of seedBudgets(categoryMap)) {
-    await db.runAsync(
-      "INSERT INTO budgets (categoryId, month, limitAmount, warningThreshold, notes) VALUES (?, ?, ?, ?, ?)",
-      [budget.categoryId, budget.month, budget.limitAmount, budget.warningThreshold, budget.notes],
-    );
+  if (add_dummy) {
+    // Insert dummy transactions and budgets to make the app feel more alive for demo launch.
+    for (const transaction of seedTransactions(categoryMap)) {
+      await db.runAsync(
+        "INSERT INTO transactions (amount, categoryId, date, notes, type) VALUES (?, ?, ?, ?, ?)",
+        [transaction.amount, transaction.categoryId, transaction.date, transaction.notes, transaction.type],
+      );
+    }
+    for (const budget of seedBudgets(categoryMap)) {
+      await db.runAsync(
+        "INSERT INTO budgets (categoryId, month, limitAmount, warningThreshold, notes) VALUES (?, ?, ?, ?, ?)",
+        [budget.categoryId, budget.month, budget.limitAmount, budget.warningThreshold, budget.notes],
+      );
+    }
   }
 
   await db.runAsync(
