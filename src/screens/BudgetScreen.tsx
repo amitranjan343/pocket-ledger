@@ -5,12 +5,14 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { StyleSheet, Text, View } from "react-native";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { RootStackParamList, TabParamList } from "../navigation/AppNavigator";
 import { useAppSelector } from "../store/hooks";
+import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { formatCurrency, getCurrentMonthKey, getMonthLabel } from "../utils/date";
+import { formatCurrency, getMonthLabel } from "../utils/date";
 import { getBudgetProgress } from "../utils/finance";
 
 type Props = CompositeScreenProps<
@@ -20,7 +22,8 @@ type Props = CompositeScreenProps<
 
 export const BudgetScreen = ({ navigation }: Props) => {
   const { theme } = useAppTheme();
-  const month = getCurrentMonthKey();
+  const month = useAppSelector(selectSelectedMonth);
+  const isReadOnly = useAppSelector(selectIsReadOnlyMode);
   const budgets = useAppSelector((state) => state.budgets.items);
   const transactions = useAppSelector((state) => state.transactions.items);
   const categories = useAppSelector((state) => state.categories.items);
@@ -31,6 +34,8 @@ export const BudgetScreen = ({ navigation }: Props) => {
 
   return (
     <ScreenContainer>
+      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(month)} budgets in read-only mode.`} /> : null}
+
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Budgets</Text>
         <Text style={[styles.caption, { color: theme.colors.subtext }]}>
@@ -84,13 +89,16 @@ export const BudgetScreen = ({ navigation }: Props) => {
 
       <SectionCard title="Monthly budget" subtitle={getMonthLabel(month)}>
         <Text style={[styles.actionCopy, { color: theme.colors.subtext }]}>
-          {monthlyBudgets.length > 0
-            ? "You already have a budget for this month. Review and update category amounts in the editor."
-            : "Create one monthly budget and split it across categories for the current month."}
+          {isReadOnly
+            ? "Historical budgets stay immutable here. Switch back to the current month in Settings to make changes."
+            : monthlyBudgets.length > 0
+              ? "You already have a budget for this month. Review and update category amounts in the editor."
+              : "Create one monthly budget and split it across categories for the current month."}
         </Text>
         <PrimaryButton
           title={budgetActionLabel}
           onPress={() => navigation.navigate("BudgetEditor", { mode: monthlyBudgets.length > 0 ? "modify" : "create" })}
+          disabled={isReadOnly}
         />
       </SectionCard>
     </ScreenContainer>

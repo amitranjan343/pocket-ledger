@@ -8,13 +8,18 @@ const getMonthlyExpenseTransactions = (transactions: Transaction[], month: strin
   transactions.filter((transaction) => transaction.type === "expense" && getMonthKey(transaction.date) === month);
 
 export const calculateExpenses = (transactions: Transaction[], month = getCurrentMonthKey()) => {
-  const today = new Date();
-  const daysSinceSunday = today.getDay();
-  const startOfWeek = new Date(today);
-  startOfWeek.setHours(0, 0, 0, 0);
-  startOfWeek.setDate(today.getDate() - daysSinceSunday);
-  const endOfWeek = new Date(startOfWeek);
-  endOfWeek.setDate(startOfWeek.getDate() + 7);
+  const isCurrentMonth = month === getCurrentMonthKey();
+  const anchorDate = isCurrentMonth ? new Date() : new Date(`${month}-01T00:00:00`);
+  if (!isCurrentMonth) {
+    anchorDate.setMonth(anchorDate.getMonth() + 1, 0);
+    anchorDate.setHours(23, 59, 59, 999);
+  }
+
+  const startOfWindow = new Date(anchorDate);
+  startOfWindow.setHours(0, 0, 0, 0);
+  startOfWindow.setDate(startOfWindow.getDate() - 6);
+  const endOfWindow = new Date(anchorDate);
+  endOfWindow.setHours(23, 59, 59, 999);
 
   const monthlyExpenses = getMonthlyTransactions(transactions, month);
 
@@ -26,7 +31,7 @@ export const calculateExpenses = (transactions: Transaction[], month = getCurren
   const currentWeekExpenses = monthlyExpenses
     .filter((transaction) => {
       const transactionDate = new Date(transaction.date);
-      return transactionDate >= startOfWeek && transactionDate < endOfWeek;
+      return transactionDate >= startOfWindow && transactionDate <= endOfWindow;
     })
     .reduce((sum, transaction) => {
       if (transaction.type === "expense")
@@ -89,8 +94,16 @@ export const getDashboardHighlights = (
   };
 };
 
-export const getWeeklyTrend = (transactions: Transaction[]) => {
-  const last7Dates = getLast7Dates();
+export const getWeeklyTrend = (transactions: Transaction[], month = getCurrentMonthKey()) => {
+  const last7Dates = month === getCurrentMonthKey()
+    ? getLast7Dates()
+    : Array.from({ length: 7 }, (_, index) => {
+        const monthEnd = new Date(`${month}-01T00:00:00`);
+        monthEnd.setMonth(monthEnd.getMonth() + 1, 0);
+        monthEnd.setHours(0, 0, 0, 0);
+        monthEnd.setDate(monthEnd.getDate() - (6 - index));
+        return monthEnd.toISOString();
+      });
 
   return last7Dates.map((dateString) => {
     const dayKey = dateString.slice(0, 10);

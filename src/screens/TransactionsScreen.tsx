@@ -4,13 +4,15 @@ import { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
 import { TransactionRow } from "../components/TransactionRow";
 import { EmptyState } from "../components/EmptyState";
 import { RootStackParamList, TabParamList } from "../navigation/AppNavigator";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { selectFilteredTransactions, setFilters } from "../store/transactionsSlice";
+import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { formatDisplayDate, getCurrentMonthKey, formatCurrency } from "../utils/date";
+import { formatDisplayDate, formatCurrency, getMonthLabel } from "../utils/date";
 import { CompositeScreenProps } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { TransactionType } from "../types";
@@ -26,9 +28,9 @@ export const TransactionsScreen = ({ navigation }: Props) => {
   const transactions = useAppSelector(selectFilteredTransactions);
   const categories = useAppSelector((state) => state.categories.items);
   const filters = useAppSelector((state) => state.transactions.filters);
+  const month = useAppSelector(selectSelectedMonth);
+  const isReadOnly = useAppSelector(selectIsReadOnlyMode);
   const [drawerVisible, setDrawerVisible] = useState(false);
-
-  const months = ["all", getCurrentMonthKey()];
   const groupedTransactions = useMemo(() => groupTransactionsByDate(transactions), [transactions]);
   const selectedTypes = getSelectedTypes(filters.type);
   const selectedCategoryIds = filters.categoryIds;
@@ -36,13 +38,19 @@ export const TransactionsScreen = ({ navigation }: Props) => {
   return (
     <>
       <ScreenContainer>
+      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(month)} transactions in read-only mode.`} /> : null}
+
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
           <Text style={[styles.title, { color: theme.colors.text }]}>Transactions</Text>
-          <Text style={[styles.caption, { color: theme.colors.subtext }]}>Track, filter, edit, and remove income or expenses.</Text>
+          <Text style={[styles.caption, { color: theme.colors.subtext }]}>
+            {isReadOnly
+              ? "Browse past transactions here. Editing, adding, and deleting are disabled for historical months."
+              : "Track, filter, edit, and remove income or expenses."}
+          </Text>
         </View>
         <View style={styles.headerActions}>
-          <PrimaryButton title="Add" onPress={() => navigation.navigate("TransactionEditor")} />
+          <PrimaryButton title="Add" onPress={() => navigation.navigate("TransactionEditor")} disabled={isReadOnly} />
         </View>
       </View>
 
@@ -55,10 +63,7 @@ export const TransactionsScreen = ({ navigation }: Props) => {
         >
           <Ionicons name="options-outline" size={20} color={theme.colors.text} />
         </Pressable>
-        <FilterPill
-          label={filters.month === "all" ? "All months" : "This month"}
-          onPress={() => dispatch(setFilters({ month: months[(months.indexOf(filters.month) + 1) % months.length] }))}
-        />
+        <FilterPill label={getMonthLabel(month)} onPress={() => {}} disabled />
       </View>
       </View>
 
@@ -76,14 +81,22 @@ export const TransactionsScreen = ({ navigation }: Props) => {
                     key={transaction.id}
                     transaction={transaction}
                     category={categories.find((category) => category.id === transaction.categoryId)}
-                    onPress={() => navigation.navigate("TransactionEditor", { transaction })}
+                    onPress={() => {
+                      if (!isReadOnly) {
+                        navigation.navigate("TransactionEditor", { transaction });
+                      }
+                    }}
+                    disabled={isReadOnly}
                   />
                 ))}
               </View>
             </View>
           ))
         ) : (
-          <EmptyState title="No matching transactions" description="Try adjusting the filters or add a new entry." />
+          <EmptyState
+            title="No matching transactions"
+            description={isReadOnly ? "There is no data for this historical month yet." : "Try adjusting the filters or add a new entry."}
+          />
         )}
       </View>
       </ScreenContainer>
@@ -164,19 +177,23 @@ const FilterPill = ({
   label,
   onPress,
   active = false,
+  disabled = false,
 }: {
   label: string;
   onPress: () => void;
   active?: boolean;
+  disabled?: boolean;
 }) => {
   const { theme } = useAppTheme();
   return (
     <Pressable
+      disabled={disabled}
       onPress={onPress}
       style={[
         styles.filterPill,
         {
           backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface,
+          opacity: disabled ? 0.7 : 1,
         },
       ]}
     >

@@ -9,18 +9,28 @@ export const TransactionRow = ({
   transaction,
   category,
   onPress,
+  disabled = false,
 }: {
   transaction: Transaction;
   category?: Category;
   onPress: () => void;
+  disabled?: boolean;
 }) => {
   const { theme } = useAppTheme();
   const amountColor = transaction.type === "income" ? theme.colors.success : theme.colors.text;
 
   return (
     <Pressable
+      disabled={disabled}
       onPress={onPress}
-      style={[styles.row, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+      style={[
+        styles.row,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+          opacity: disabled ? 0.65 : 1,
+        },
+      ]}
     >
       <View style={[styles.iconWrap, { backgroundColor: category?.color ?? theme.colors.mutedSurface }]}>
         <Ionicons name={(category?.icon as keyof typeof Ionicons.glyphMap) ?? "pricetag-outline"} size={18} color="#FFFFFF" />

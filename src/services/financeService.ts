@@ -1,5 +1,6 @@
 import { getDatabase } from "./database";
 import { Budget, Category, Settings, Transaction } from "../types";
+import { compareMonthKeysDesc, getCurrentMonthKey } from "../utils/date";
 
 export const financeService = {
   async getCategories() {
@@ -20,9 +21,12 @@ export const financeService = {
     } as Category;
   },
 
-  async getTransactions() {
+  async getTransactions(month = getCurrentMonthKey()) {
     const db = await getDatabase();
-    return db.getAllAsync<Transaction>("SELECT * FROM transactions ORDER BY date DESC");
+    return db.getAllAsync<Transaction>(
+      "SELECT * FROM transactions WHERE substr(date, 1, 7) = ? ORDER BY date DESC",
+      [month],
+    );
   },
 
   async saveTransaction(transaction: Omit<Transaction, "id"> & { id?: number }) {
@@ -53,9 +57,9 @@ export const financeService = {
     return id;
   },
 
-  async getBudgets() {
+  async getBudgets(month = getCurrentMonthKey()) {
     const db = await getDatabase();
-    return db.getAllAsync<Budget>("SELECT * FROM budgets ORDER BY categoryId ASC");
+    return db.getAllAsync<Budget>("SELECT * FROM budgets WHERE month = ? ORDER BY categoryId ASC", [month]);
   },
 
   async saveBudget(budget: Omit<Budget, "id"> & { id?: number }) {
@@ -84,20 +88,41 @@ export const financeService = {
     const settings = await db.getFirstAsync<{
       biometricEnabled: number;
       themePreference: Settings["themePreference"];
-    }>("SELECT biometricEnabled, themePreference FROM settings WHERE id = 1");
+      selectedMonth: string;
+    }>("SELECT biometricEnabled, themePreference, selectedMonth FROM settings WHERE id = 1");
 
     return {
       biometricEnabled: Boolean(settings?.biometricEnabled),
       themePreference: settings?.themePreference ?? "system",
+      selectedMonth: settings?.selectedMonth || getCurrentMonthKey(),
     } as Settings;
   },
 
   async saveSettings(settings: Settings) {
     const db = await getDatabase();
     await db.runAsync(
-      "INSERT OR REPLACE INTO settings (id, biometricEnabled, themePreference) VALUES (1, ?, ?)",
-      [Number(settings.biometricEnabled), settings.themePreference],
+      "INSERT OR REPLACE INTO settings (id, biometricEnabled, themePreference, selectedMonth) VALUES (1, ?, ?, ?)",
+      [Number(settings.biometricEnabled), settings.themePreference, settings.selectedMonth],
     );
     return settings;
+  },
+
+  async getAvailableMonths() {
+    const db = await getDatabase();
+    const currentMonth = getCurrentMonthKey();
+    const rows = await db.getAllAsync<{ month: string }>(
+      `
+        SELECT DISTINCT month FROM (
+          SELECT substr(date, 1, 7) AS month FROM transactions
+          UNION
+          SELECT month FROM budgets
+        )
+        WHERE month <= ?
+        ORDER BY month DESC
+      `,
+      [currentMonth],
+    );
+
+    return Array.from(new Set([currentMonth, ...rows.map((row) => row.month)])).sort(compareMonthKeysDesc);
   },
 };

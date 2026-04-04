@@ -31,12 +31,12 @@ export interface Budget {
 export interface Settings {
   biometricEnabled: boolean;
   themePreference: ThemePreference;
+  selectedMonth: string;
 }
 
 export interface TransactionFilters {
   type: "all" | TransactionType;
   categoryIds: number[];
-  month: string | "all";
 }
 
 export interface TransactionFormValues {

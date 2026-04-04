@@ -1,18 +1,31 @@
 import React from "react";
 import { Alert } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { TransactionForm } from "../components/TransactionForm";
 import { RootStackParamList } from "../navigation/AppNavigator";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { deleteTransaction, saveTransaction } from "../store/transactionsSlice";
+import { getMonthLabel } from "../utils/date";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TransactionEditor">;
 
 export const TransactionEditorScreen = ({ navigation, route }: Props) => {
   const dispatch = useAppDispatch();
   const categories = useAppSelector((state) => state.categories.items);
+  const selectedMonth = useAppSelector(selectSelectedMonth);
+  const isReadOnly = useAppSelector(selectIsReadOnlyMode);
   const transaction = route.params?.transaction;
+
+  if (isReadOnly) {
+    return (
+      <ScreenContainer scrollable={false} includeTopInset={false}>
+        <ReadOnlyBanner label={`Viewing ${getMonthLabel(selectedMonth)} in read-only mode. Switch back to the current month to make changes.`} />
+      </ScreenContainer>
+    );
+  }
 
   return (
     <ScreenContainer scrollable={false} includeTopInset={false}>

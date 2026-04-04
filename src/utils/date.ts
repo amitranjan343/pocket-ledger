@@ -37,3 +37,5 @@ export const getMonthLabel = (monthKey: string) =>
   new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(
     new Date(`${monthKey}-01T00:00:00`),
   );
+
+export const compareMonthKeysDesc = (left: string, right: string) => right.localeCompare(left);

@@ -1,8 +1,9 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { financeService } from "../services/financeService";
 import { Transaction, TransactionFilters } from "../types";
-import { getCurrentMonthKey, getMonthKey } from "../utils/date";
+import { getMonthKey } from "../utils/date";
 import { RootState } from "./index";
+import { selectIsReadOnlyMode } from "./settingsSlice";
 
 interface TransactionsState {
   items: Transaction[];
@@ -14,7 +15,6 @@ const initialState: TransactionsState = {
   filters: {
     type: "all",
     categoryIds: [],
-    month: getCurrentMonthKey(),
   },
 };
 
@@ -23,9 +23,14 @@ export const loadTransactions = createAsyncThunk("transactions/load", financeSer
 export const saveTransaction = createAsyncThunk(
   "transactions/save",
   async (transaction: Omit<Transaction, "id"> & { id?: number }) => financeService.saveTransaction(transaction),
+  {
+    condition: (_, { getState }) => !selectIsReadOnlyMode(getState() as RootState),
+  },
 );
 
-export const deleteTransaction = createAsyncThunk("transactions/delete", financeService.deleteTransaction);
+export const deleteTransaction = createAsyncThunk("transactions/delete", financeService.deleteTransaction, {
+  condition: (_, { getState }) => !selectIsReadOnlyMode(getState() as RootState),
+});
 
 const transactionsSlice = createSlice({
   name: "transactions",
@@ -61,10 +66,10 @@ export const { setFilters } = transactionsSlice.actions;
 
 export const selectFilteredTransactions = (state: RootState) =>
   state.transactions.items.filter((transaction) => {
-    const { type, categoryIds, month } = state.transactions.filters;
+    const { type, categoryIds } = state.transactions.filters;
     const matchesType = type === "all" || transaction.type === type;
     const matchesCategory = categoryIds.length === 0 || categoryIds.includes(transaction.categoryId);
-    const matchesMonth = month === "all" || getMonthKey(transaction.date) === month;
+    const matchesMonth = getMonthKey(transaction.date) === state.settings.selectedMonth;
     return matchesType && matchesCategory && matchesMonth;
   });
 

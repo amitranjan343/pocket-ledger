@@ -1,15 +1,18 @@
 import React, { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
+import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addCategory } from "../store/categoriesSlice";
-import { saveSettings } from "../store/settingsSlice";
+import { saveSettings, selectAvailableMonths, selectIsReadOnlyMode, setSelectedMonth } from "../store/settingsSlice";
 import { ThemePreference } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
+import { buildMonthlyExportCsv } from "../utils/csv";
+import { getCurrentMonthKey, getMonthLabel } from "../utils/date";
 
 const iconOptions = [
   "restaurant-outline",
@@ -56,6 +59,10 @@ export const SettingsScreen = () => {
   const { theme } = useAppTheme();
   const settings = useAppSelector((state) => state.settings);
   const categories = useAppSelector((state) => state.categories.items);
+  const transactions = useAppSelector((state) => state.transactions.items);
+  const budgets = useAppSelector((state) => state.budgets.items);
+  const availableMonths = useAppSelector(selectAvailableMonths);
+  const isReadOnly = useAppSelector(selectIsReadOnlyMode);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState(iconOptions[0]);
   const [color, setColor] = useState(colorOptions[0]);
@@ -73,6 +80,10 @@ export const SettingsScreen = () => {
   };
 
   const submitCategory = async () => {
+    if (isReadOnly) {
+      return;
+    }
+
     if (!name.trim()) {
       Alert.alert("Enter a category name");
       return;
@@ -89,14 +100,57 @@ export const SettingsScreen = () => {
     setName("");
   };
 
+  const exportSelectedMonthCsv = async () => {
+    const csv = buildMonthlyExportCsv({
+      month: settings.selectedMonth,
+      transactions,
+      budgets,
+      categories,
+    });
+
+    await Share.share({
+      title: `${getMonthLabel(settings.selectedMonth)} export`,
+      message: csv,
+      url: `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`,
+    });
+  };
+
   return (
     <ScreenContainer>
+      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(settings.selectedMonth)} data in read-only mode.`} /> : null}
+
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Settings</Text>
         <Text style={[styles.caption, { color: theme.colors.subtext }]}>
-          Personalize the theme, enable biometric lock, and create custom categories.
+          Personalize the theme, choose the active month, and manage categories.
         </Text>
       </View>
+
+      <SectionCard title="Month view" subtitle="Switch between the current month and historical snapshots">
+        <View style={styles.monthList}>
+          {availableMonths.map((month) => {
+            const active = settings.selectedMonth === month;
+            const isCurrent = month === getCurrentMonthKey();
+            return (
+              <Pressable
+                key={month}
+                onPress={() => void dispatch(setSelectedMonth(month))}
+                style={[styles.monthOption, { backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface }]}
+              >
+                <View style={styles.monthOptionText}>
+                  <Text style={{ color: active ? "#FFFFFF" : theme.colors.text, fontWeight: "700" }}>{getMonthLabel(month)}</Text>
+                  <Text style={{ color: active ? "rgba(255,255,255,0.85)" : theme.colors.subtext, fontSize: 12 }}>
+                    {isCurrent ? "Editable current month" : "Read-only historical view"}
+                  </Text>
+                </View>
+                {active ? <Ionicons name="checkmark-outline" size={18} color="#FFFFFF" /> : null}
+              </Pressable>
+            );
+          })}
+
+          {isReadOnly ? <PrimaryButton title="Export CSV" variant="secondary" onPress={() => void exportSelectedMonthCsv()} /> : null}
+        </View>
+      </SectionCard>
 
       <SectionCard title="Appearance" subtitle="Choose your preferred theme">
         <View style={styles.segmentWrap}>
@@ -105,8 +159,15 @@ export const SettingsScreen = () => {
             return (
               <Pressable
                 key={preference}
+                disabled={isReadOnly}
                 onPress={() => void dispatch(saveSettings({ ...settings, themePreference: preference }))}
-                style={[styles.segment, { backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface }]}
+                style={[
+                  styles.segment,
+                  {
+                    backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface,
+                    opacity: isReadOnly ? 0.55 : 1,
+                  },
+                ]}
               >
                 <Text style={{ color: active ? "#FFFFFF" : theme.colors.text, fontWeight: "700" }}>{preference}</Text>
               </Pressable>
@@ -124,6 +185,7 @@ export const SettingsScreen = () => {
           <Switch
             value={settings.biometricEnabled}
             onValueChange={(value) => void updateBiometric(value)}
+            disabled={isReadOnly}
             trackColor={{ true: theme.colors.primary }}
           />
         </View>
@@ -135,6 +197,7 @@ export const SettingsScreen = () => {
           onChangeText={setName}
           placeholder="Category name"
           placeholderTextColor={theme.colors.subtext}
+          editable={!isReadOnly}
           style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
         />
         <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose an icon</Text>
@@ -142,8 +205,12 @@ export const SettingsScreen = () => {
           {iconOptions.map((option) => (
             <Pressable
               key={option}
+              disabled={isReadOnly}
               onPress={() => setIcon(option)}
-              style={[styles.iconChip, { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface }]}
+              style={[
+                styles.iconChip,
+                { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface, opacity: isReadOnly ? 0.55 : 1 },
+              ]}
             >
               <Ionicons name={option as keyof typeof Ionicons.glyphMap} size={18} color={icon === option ? "#FFFFFF" : theme.colors.text} />
             </Pressable>
@@ -154,18 +221,20 @@ export const SettingsScreen = () => {
           {colorOptions.map((option) => (
             <Pressable
               key={option}
+              disabled={isReadOnly}
               onPress={() => setColor(option)}
               style={[
                 styles.colorChip,
                 {
                   backgroundColor: option,
                   borderColor: color === option ? theme.colors.text : "transparent",
+                  opacity: isReadOnly ? 0.55 : 1,
                 },
               ]}
             />
           ))}
         </ScrollView>
-        <PrimaryButton title="Add Category" onPress={() => void submitCategory()} />
+        <PrimaryButton title="Add Category" onPress={() => void submitCategory()} disabled={isReadOnly} />
       </SectionCard>
     </ScreenContainer>
   );
@@ -230,6 +299,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
     paddingRight: 6,
+  },
+  monthList: {
+    gap: 10,
+  },
+  monthOption: {
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  monthOptionText: {
+    flex: 1,
+    gap: 2,
   },
   iconChip: {
     width: 44,

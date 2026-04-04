@@ -4,13 +4,15 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { RootStackParamList } from "../navigation/AppNavigator";
 import { saveBudget } from "../store/budgetsSlice";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { Category } from "../types";
-import { formatCurrency, getCurrentMonthKey, getMonthLabel } from "../utils/date";
+import { formatCurrency, getMonthLabel } from "../utils/date";
 
 type Props = NativeStackScreenProps<RootStackParamList, "BudgetEditor">;
 
@@ -32,7 +34,8 @@ const createEmptyRow = (): BudgetDraft => ({
 export const BudgetEditorScreen = ({ navigation, route }: Props) => {
   const dispatch = useAppDispatch();
   const { theme } = useAppTheme();
-  const month = getCurrentMonthKey();
+  const month = useAppSelector(selectSelectedMonth);
+  const isReadOnly = useAppSelector(selectIsReadOnlyMode);
   const categories = useAppSelector((state) => state.categories.items);
   const budgets = useAppSelector((state) => state.budgets.items);
   const mode = route.params.mode;
@@ -94,6 +97,14 @@ export const BudgetEditorScreen = ({ navigation, route }: Props) => {
 
   const isFormValid = rows.length > 0 && rowErrors.every((errors) => Object.keys(errors).length === 0);
   const canAddCategory = rows.length < categories.length;
+
+  if (isReadOnly) {
+    return (
+      <ScreenContainer scrollable={false} includeTopInset={false}>
+        <ReadOnlyBanner label={`Viewing ${getMonthLabel(month)} in read-only mode. Budget changes are disabled for historical months.`} />
+      </ScreenContainer>
+    );
+  }
 
   const updateRow = (rowIndex: number, updates: Partial<BudgetDraft>) => {
     setRows((current) => current.map((row, index) => (index === rowIndex ? { ...row, ...updates } : row)));

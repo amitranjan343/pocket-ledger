@@ -92,4 +92,5 @@ export const seedBudgets = (categoryMap: Record<string, number>): Omit<Budget, "
 export const seedSettings: Settings = {
   biometricEnabled: false,
   themePreference: "system",
+  selectedMonth: currentMonth,
 };

@@ -4,10 +4,12 @@ import { PieChart } from "react-native-chart-kit";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { SummaryCard } from "../components/SummaryCard";
+import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
 import { useAppSelector } from "../store/hooks";
+import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { calculateExpenses, getCategoryBreakdown, calculateTotalBudgetLimit, getDashboardHighlights } from "../utils/finance";
-import { formatCurrency, formatDisplayDate, getCurrentMonthKey, getMonthLabel } from "../utils/date";
+import { formatCurrency, formatDisplayDate, getMonthLabel } from "../utils/date";
 import { EmptyState } from "../components/EmptyState";
 
 const chartWidth = Dimensions.get("window").width - 68;
@@ -17,8 +19,9 @@ export const DashboardScreen = () => {
   const transactions = useAppSelector((state) => state.transactions.items);
   const categories = useAppSelector((state) => state.categories.items);
   const budgets = useAppSelector((state) => state.budgets.items);
-  const monthKey = getCurrentMonthKey();
-  const totalExpenses = calculateExpenses(transactions);
+  const monthKey = useAppSelector(selectSelectedMonth);
+  const isReadOnly = useAppSelector(selectIsReadOnlyMode);
+  const totalExpenses = calculateExpenses(transactions, monthKey);
   const totalBudgetLimit = calculateTotalBudgetLimit(budgets);
   const breakdown = getCategoryBreakdown(transactions, categories, monthKey);
   const highlights = getDashboardHighlights(transactions, categories, monthKey);
@@ -40,6 +43,8 @@ export const DashboardScreen = () => {
 
   return (
     <ScreenContainer>
+      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(monthKey)} data in read-only mode.`} /> : null}
+
       <View style={styles.hero}>
         <Text style={[styles.overline, { color: theme.colors.subtext }]}>Pocket Ledger</Text>
         <Text style={[styles.caption, { color: theme.colors.subtext }]}>
@@ -51,10 +56,10 @@ export const DashboardScreen = () => {
         <SummaryCard label="Total balance" value={formatCurrency(balance)} accent={theme.colors.primary} />
         <SummaryCard label="Budget limit" value={formatCurrency(totalBudgetLimit)} accent={theme.colors.success} />
         <SummaryCard label="Expenses" value={formatCurrency(totalExpenses.expenses)} accent={theme.colors.danger} />
-        <SummaryCard label="This week" value={formatCurrency(totalExpenses.currentWeekExpenses)} />
+        <SummaryCard label="Last 7 days" value={formatCurrency(totalExpenses.currentWeekExpenses)} />
       </View>
 
-      <SectionCard title="Spending mix" subtitle="Current month category split">
+      <SectionCard title="Spending mix" subtitle={`${getMonthLabel(monthKey)} category split`}>
         {breakdown.length > 0 ? (
           <PieChart
             data={breakdown.map((item) => ({
@@ -80,7 +85,7 @@ export const DashboardScreen = () => {
         )}
       </SectionCard>
 
-      <SectionCard title="Highlights" subtitle="Quick read on your current position">
+      <SectionCard title="Highlights" subtitle={`Quick read for ${getMonthLabel(monthKey)}`}>
         {highlightItems.map((item) => (
           <View key={item.label} style={styles.highlightRow}>
             <Text style={[styles.highlightLabel, { color: theme.colors.subtext }]}>{item.label}</Text>

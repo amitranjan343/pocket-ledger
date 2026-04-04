@@ -44,7 +44,8 @@ export const initializeDatabase = async () => {
     CREATE TABLE IF NOT EXISTS settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       biometricEnabled INTEGER NOT NULL DEFAULT 0,
-      themePreference TEXT NOT NULL DEFAULT 'system'
+      themePreference TEXT NOT NULL DEFAULT 'system',
+      selectedMonth TEXT NOT NULL DEFAULT ''
     );
   `);
 
@@ -52,6 +53,12 @@ export const initializeDatabase = async () => {
   const hasNotesColumn = budgetColumns.some((column) => column.name === "notes");
   if (!hasNotesColumn) {
     await db.execAsync("ALTER TABLE budgets ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+  }
+
+  const settingsColumns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(settings)");
+  const hasSelectedMonthColumn = settingsColumns.some((column) => column.name === "selectedMonth");
+  if (!hasSelectedMonthColumn) {
+    await db.execAsync("ALTER TABLE settings ADD COLUMN selectedMonth TEXT NOT NULL DEFAULT ''");
   }
 
   const existingCategories = await db.getFirstAsync<{ count: number }>("SELECT COUNT(*) as count FROM categories");
@@ -89,7 +96,7 @@ export const initializeDatabase = async () => {
   }
 
   await db.runAsync(
-    "INSERT INTO settings (id, biometricEnabled, themePreference) VALUES (1, ?, ?)",
-    [Number(seedSettings.biometricEnabled), seedSettings.themePreference],
+    "INSERT INTO settings (id, biometricEnabled, themePreference, selectedMonth) VALUES (1, ?, ?, ?)",
+    [Number(seedSettings.biometricEnabled), seedSettings.themePreference, seedSettings.selectedMonth],
   );
 };

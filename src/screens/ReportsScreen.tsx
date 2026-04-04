@@ -4,9 +4,11 @@ import { BarChart } from "react-native-chart-kit";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { EmptyState } from "../components/EmptyState";
+import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
 import { useAppSelector } from "../store/hooks";
+import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { formatCurrency, getCurrentMonthKey } from "../utils/date";
+import { formatCurrency, getMonthLabel } from "../utils/date";
 import { calculateExpenses, getCategoryBreakdown, getWeeklyTrend, calculateTotalBudgetLimit } from "../utils/finance";
 
 const chartWidth = Dimensions.get("window").width - 68;
@@ -16,15 +18,17 @@ export const ReportsScreen = () => {
   const transactions = useAppSelector((state) => state.transactions.items);
   const categories = useAppSelector((state) => state.categories.items);
   const budgets = useAppSelector((state) => state.budgets.items);
-  const weeklyTrend = getWeeklyTrend(transactions);
-  const month = getCurrentMonthKey();
-  // const monthlyTotal = getMonthlyExpenseTotal(transactions, month);
+  const month = useAppSelector(selectSelectedMonth);
+  const isReadOnly = useAppSelector(selectIsReadOnlyMode);
+  const weeklyTrend = getWeeklyTrend(transactions, month);
   const breakdown = getCategoryBreakdown(transactions, categories, month);
-  const totalExpenses = calculateExpenses(transactions);
+  const totalExpenses = calculateExpenses(transactions, month);
   const totalBudgetLimit = calculateTotalBudgetLimit(budgets);
 
   return (
     <ScreenContainer>
+      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(month)} data in read-only mode.`} /> : null}
+
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Reports & Insights</Text>
         <Text style={[styles.caption, { color: theme.colors.subtext }]}>
@@ -32,7 +36,7 @@ export const ReportsScreen = () => {
         </Text>
       </View>
 
-      <SectionCard title="Weekly trend" subtitle="Last 7 days of expense activity">
+      <SectionCard title="Weekly trend" subtitle={`Last 7 days within ${getMonthLabel(month)}`}>
         {weeklyTrend.some((item) => item.total > 0) ? (
           <BarChart
             data={{
@@ -61,15 +65,15 @@ export const ReportsScreen = () => {
         )}
       </SectionCard>
 
-      <SectionCard title="Monthly summary" subtitle="Current month">
+      <SectionCard title="Monthly summary" subtitle={getMonthLabel(month)}>
         <InsightRow label="Monthly expenses" value={formatCurrency(totalExpenses.expenses)} />
-        <InsightRow label="Current week expenses" value={formatCurrency(totalExpenses.currentWeekExpenses)} />
+        <InsightRow label="Last 7 days" value={formatCurrency(totalExpenses.currentWeekExpenses)} />
         <InsightRow label="Total budget" value={formatCurrency(totalBudgetLimit)} />
         <InsightRow label="Total balance" value={formatCurrency(totalBudgetLimit - totalExpenses.expenses)} />
         <InsightRow label="Top category" value={breakdown[0]?.name ?? "No expense data"} />
       </SectionCard>
 
-      <SectionCard title="Category-wise breakdown" subtitle="Where most of your money goes">
+      <SectionCard title="Category-wise breakdown" subtitle={`Where your money went in ${getMonthLabel(month)}`}>
         {breakdown.length > 0 ? (
           breakdown.map((item) => (
             <View key={item.name} style={styles.categoryRow}>
