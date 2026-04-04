@@ -49,9 +49,11 @@ export const TransactionsScreen = ({ navigation }: Props) => {
               : "Track, filter, edit, and remove income or expenses."}
           </Text>
         </View>
-        <View style={styles.headerActions}>
-          <PrimaryButton title="Add" onPress={() => navigation.navigate("TransactionEditor")} disabled={isReadOnly} />
-        </View>
+        {isReadOnly ? null : (
+          <View style={styles.headerActions}>
+            <PrimaryButton title="Add" onPress={() => navigation.navigate("TransactionEditor")} disabled={isReadOnly} />
+          </View>
+        )}
       </View>
 
       <View style={styles.filterSection}>
