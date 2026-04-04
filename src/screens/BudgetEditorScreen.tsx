@@ -63,6 +63,7 @@ export const BudgetEditorScreen = ({ navigation, route }: Props) => {
     () =>
       rows.map((row, rowIndex) => {
         const errors: { category?: string; amount?: string } = {};
+        const isExistingRow = isModifyMode && Boolean(row.id);
         const trimmedAmount = row.amount.trim();
         const numericAmount = Number(trimmedAmount);
 
@@ -82,7 +83,7 @@ export const BudgetEditorScreen = ({ navigation, route }: Props) => {
           errors.category = "Category already selected";
         }
 
-        if (isModifyMode && monthlyBudgets[rowIndex]?.categoryId !== row.categoryId) {
+        if (isExistingRow && monthlyBudgets[rowIndex]?.categoryId !== row.categoryId) {
           errors.category = "Category cannot be changed";
         }
 
@@ -92,7 +93,7 @@ export const BudgetEditorScreen = ({ navigation, route }: Props) => {
   );
 
   const isFormValid = rows.length > 0 && rowErrors.every((errors) => Object.keys(errors).length === 0);
-  const canAddCategory = !isModifyMode && rows.length < categories.length;
+  const canAddCategory = rows.length < categories.length;
 
   const updateRow = (rowIndex: number, updates: Partial<BudgetDraft>) => {
     setRows((current) => current.map((row, index) => (index === rowIndex ? { ...row, ...updates } : row)));
@@ -182,17 +183,15 @@ export const BudgetEditorScreen = ({ navigation, route }: Props) => {
               ))
             )}
 
-            {!isModifyMode ? (
+            {canAddCategory ? (
               <View style={styles.addCategoryRow}>
                 <Pressable
-                  disabled={!canAddCategory}
                   onPress={() => setRows((current) => [...current, createEmptyRow()])}
                   style={[
                     styles.outlineButton,
                     {
                       borderColor: theme.colors.border,
                       backgroundColor: theme.colors.background,
-                      opacity: canAddCategory ? 1 : 0.5,
                     },
                   ]}
                 >
@@ -259,6 +258,7 @@ const BudgetEntryRow = ({
 }) => {
   const { theme } = useAppTheme();
   const category = categories.find((item) => item.id === row.categoryId);
+  const isExistingRow = isModifyMode && Boolean(row.id);
   const parsedAmount = Number(row.amount);
   const changeValue = row.amount.trim().length === 0 || Number.isNaN(parsedAmount) ? 0 : parsedAmount - row.originalAmount;
   const changeColor = changeValue > 0 ? theme.colors.success : changeValue < 0 ? theme.colors.danger : theme.colors.subtext;
@@ -278,21 +278,21 @@ const BudgetEntryRow = ({
         <View style={styles.column}>
           <Text style={[styles.fieldLabel, { color: theme.colors.subtext }]}>Category</Text>
           <Pressable
-            disabled={isModifyMode}
+            disabled={isExistingRow}
             onPress={onOpenPicker}
             style={[
               styles.selector,
               {
                 backgroundColor: theme.colors.background,
                 borderColor: error.category ? theme.colors.danger : theme.colors.border,
-                opacity: isModifyMode ? 0.7 : 1,
+                opacity: isExistingRow ? 0.7 : 1,
               },
             ]}
           >
             <Text style={[styles.selectorText, { color: category ? theme.colors.text : theme.colors.subtext }]}>
               {category?.name ?? "Select category"}
             </Text>
-            {!isModifyMode ? <Ionicons name="chevron-down-outline" size={18} color={theme.colors.subtext} /> : null}
+            {!isExistingRow ? <Ionicons name="chevron-down-outline" size={18} color={theme.colors.subtext} /> : null}
           </Pressable>
           {error.category ? <Text style={[styles.errorText, { color: theme.colors.danger }]}>{error.category}</Text> : null}
         </View>
@@ -317,7 +317,7 @@ const BudgetEntryRow = ({
           {error.amount ? <Text style={[styles.errorText, { color: theme.colors.danger }]}>{error.amount}</Text> : null}
         </View>
 
-        {isModifyMode ? (
+        {isModifyMode && isExistingRow ? (
           <View style={styles.changeColumn}>
             <Text style={[styles.fieldLabel, { color: theme.colors.subtext }]}>Change</Text>
             <View style={[styles.changeChip, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
