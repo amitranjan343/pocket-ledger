@@ -15,7 +15,7 @@ export const TransactionEditorScreen = ({ navigation, route }: Props) => {
   const transaction = route.params?.transaction;
 
   return (
-    <ScreenContainer scrollable={false}>
+    <ScreenContainer scrollable={false} includeTopInset={false}>
       <TransactionForm
         categories={categories}
         initialValues={

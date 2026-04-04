@@ -147,7 +147,7 @@ export const BudgetEditorScreen = ({ navigation, route }: Props) => {
 
   return (
     <>
-      <ScreenContainer scrollable={false}>
+      <ScreenContainer scrollable={false} includeTopInset={false}>
         <View style={styles.screen}>
           <ScrollView
             style={styles.scrollArea}

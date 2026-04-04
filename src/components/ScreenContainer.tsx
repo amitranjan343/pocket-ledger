@@ -6,22 +6,25 @@ import { useAppTheme } from "../theme/ThemeProvider";
 export const ScreenContainer = ({
   children,
   scrollable = true,
+  includeTopInset = true,
 }: {
   children: ReactNode;
   scrollable?: boolean;
+  includeTopInset?: boolean;
 }) => {
   const { theme } = useAppTheme();
+  const edges = includeTopInset ? (["top", "left", "right", "bottom"] as const) : (["left", "right", "bottom"] as const);
 
   if (!scrollable) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
+      <SafeAreaView edges={edges} style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
         <View style={[styles.content, { backgroundColor: theme.colors.background }]}>{children}</View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
+    <SafeAreaView edges={edges} style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
       <ScrollView
         contentContainerStyle={[styles.content, { backgroundColor: theme.colors.background }]}
         showsVerticalScrollIndicator={false}
