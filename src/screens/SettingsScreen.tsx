@@ -219,6 +219,23 @@ export const SettingsScreen = () => {
     setResetDummyDialogVisible(true);
   };
 
+  const handleDummyDataReset = async (loadDummyData: boolean = false) => {
+    setResetDummyDialogVisible(false);
+    void (async () => {
+      setIsSwitchingDataSource(true);
+      setDataSourceMessage(null);
+
+      try {
+        await resetDummyDatabase(loadDummyData);
+        reloadApp();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
+        setDataSourceMessage({ text: message, tone: "error" });
+        setIsSwitchingDataSource(false);
+      }
+    })();
+  }
+
   return (
     <View style={styles.screen}>
       <ScreenContainer>
@@ -473,42 +490,12 @@ export const SettingsScreen = () => {
             {
               label: "Reload",
               variant: "danger",
-              onPress: () => {
-                setResetDummyDialogVisible(false);
-                void (async () => {
-                  setIsSwitchingDataSource(true);
-                  setDataSourceMessage(null);
-
-                  try {
-                    await resetDummyDatabase();
-                    reloadApp();
-                  } catch (error) {
-                    const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
-                    setDataSourceMessage({ text: message, tone: "error" });
-                    setIsSwitchingDataSource(false);
-                  }
-                })();
-              },
+              onPress: () => handleDummyDataReset(true),
             },
             {
               label: "Delete",
               variant: "danger",
-              onPress: () => {
-                setResetDummyDialogVisible(false);
-                void (async () => {
-                  setIsSwitchingDataSource(true);
-                  setDataSourceMessage(null);
-
-                  try {
-                    await resetDummyDatabase(false);
-                    reloadApp();
-                  } catch (error) {
-                    const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
-                    setDataSourceMessage({ text: message, tone: "error" });
-                    setIsSwitchingDataSource(false);
-                  }
-                })();
-              },
+              onPress: () => handleDummyDataReset(false),
             },
           ]}
         />
