@@ -22,13 +22,13 @@ export const DashboardScreen = () => {
   const monthKey = useAppSelector(selectSelectedMonth);
   const isReadOnly = useAppSelector(selectIsReadOnlyMode);
   const totalExpenses = calculateExpenses(transactions, monthKey);
-  const totalBudgetLimit = calculateTotalBudgetLimit(budgets);
+  const totalBudgetLimit = calculateTotalBudgetLimit(budgets, monthKey);
   const breakdown = getCategoryBreakdown(transactions, categories, monthKey);
   const highlights = getDashboardHighlights(transactions, categories, monthKey);
   const balance = totalBudgetLimit - totalExpenses.expenses;
   const highlightItems = [
     { label: "Net balance", value: formatCurrency(balance) },
-    { label: "Top category", value: breakdown[0]?.name ?? "None yet" },
+    // { label: "Top category", value: breakdown[0]?.name ?? "None yet" },
     { label: "Top spending category", value: highlights.topSpendingCategory },
     { label: "Min spending category", value: highlights.minSpendingCategory },
     {

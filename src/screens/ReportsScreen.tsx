@@ -23,7 +23,7 @@ export const ReportsScreen = () => {
   const weeklyTrend = getWeeklyTrend(transactions, month);
   const breakdown = getCategoryBreakdown(transactions, categories, month);
   const totalExpenses = calculateExpenses(transactions, month);
-  const totalBudgetLimit = calculateTotalBudgetLimit(budgets);
+  const totalBudgetLimit = calculateTotalBudgetLimit(budgets, month);
 
   return (
     <ScreenContainer>
@@ -66,9 +66,9 @@ export const ReportsScreen = () => {
       </SectionCard>
 
       <SectionCard title="Monthly summary" subtitle={getMonthLabel(month)}>
+        <InsightRow label="Total budget" value={formatCurrency(totalBudgetLimit)} />
         <InsightRow label="Monthly expenses" value={formatCurrency(totalExpenses.expenses)} />
         <InsightRow label="Last 7 days" value={formatCurrency(totalExpenses.currentWeekExpenses)} />
-        <InsightRow label="Total budget" value={formatCurrency(totalBudgetLimit)} />
         <InsightRow label="Total balance" value={formatCurrency(totalBudgetLimit - totalExpenses.expenses)} />
         <InsightRow label="Top category" value={breakdown[0]?.name ?? "No expense data"} />
       </SectionCard>
