@@ -160,7 +160,7 @@ const seedDummyContent = async (db: SQLite.SQLiteDatabase) => {
   }
 };
 
-export const initializeDatabase = async () => {
+export const initializeDatabase = async (loadDummyData: boolean = true) => {
   await initializeAppConfig();
   const mode = await getDataSourceMode();
   const db = await getDatabase();
@@ -173,12 +173,12 @@ export const initializeDatabase = async () => {
 
   await seedBaseData(db);
 
-  if (mode === "dummy") {
+  if (mode === "dummy" && loadDummyData) {
     await seedDummyContent(db);
   }
 };
 
-export const resetDummyDatabase = async () => {
+export const resetDummyDatabase = async (loadDummyData: boolean = true) => {
   const previousMode = await getDataSourceMode();
 
   await closeActiveDatabaseConnection();
@@ -193,7 +193,7 @@ export const resetDummyDatabase = async () => {
   await db.closeAsync();
 
   await closeActiveDatabaseConnection();
-  await initializeDatabase();
+  await initializeDatabase(loadDummyData);
 
   if (previousMode !== "dummy") {
     await closeActiveDatabaseConnection();

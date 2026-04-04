@@ -471,7 +471,7 @@ export const SettingsScreen = () => {
               onPress: () => setResetDummyDialogVisible(false),
             },
             {
-              label: "Reset",
+              label: "Reload",
               variant: "danger",
               onPress: () => {
                 setResetDummyDialogVisible(false);
@@ -481,6 +481,26 @@ export const SettingsScreen = () => {
 
                   try {
                     await resetDummyDatabase();
+                    reloadApp();
+                  } catch (error) {
+                    const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
+                    setDataSourceMessage({ text: message, tone: "error" });
+                    setIsSwitchingDataSource(false);
+                  }
+                })();
+              },
+            },
+            {
+              label: "Delete",
+              variant: "danger",
+              onPress: () => {
+                setResetDummyDialogVisible(false);
+                void (async () => {
+                  setIsSwitchingDataSource(true);
+                  setDataSourceMessage(null);
+
+                  try {
+                    await resetDummyDatabase(false);
                     reloadApp();
                   } catch (error) {
                     const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
