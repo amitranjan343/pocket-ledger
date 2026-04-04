@@ -94,7 +94,7 @@ export const getDashboardHighlights = (
   };
 };
 
-export const getWeeklyTrend = (transactions: Transaction[], month = getCurrentMonthKey()) => {
+export const getWeeklyTrend = (transactions: Transaction[], month = getCurrentMonthKey(), isPreviousMonth:Boolean = false) => {
   const last7Dates = month === getCurrentMonthKey()
     ? getLast7Dates()
     : Array.from({ length: 7 }, (_, index) => {
@@ -112,7 +112,7 @@ export const getWeeklyTrend = (transactions: Transaction[], month = getCurrentMo
       .reduce((sum, transaction) => sum + transaction.amount, 0);
 
     return {
-      label: new Date(dateString).toLocaleDateString("en-IN", { weekday: "short" }),
+      label: new Date(dateString).toLocaleDateString("en-IN", isPreviousMonth ? { month: "2-digit", day: "numeric" }: {weekday: "short"}),
       total,
     };
   });

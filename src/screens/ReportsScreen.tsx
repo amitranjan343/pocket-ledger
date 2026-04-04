@@ -20,7 +20,7 @@ export const ReportsScreen = () => {
   const budgets = useAppSelector((state) => state.budgets.items);
   const month = useAppSelector(selectSelectedMonth);
   const isReadOnly = useAppSelector(selectIsReadOnlyMode);
-  const weeklyTrend = getWeeklyTrend(transactions, month);
+  const weeklyTrend = getWeeklyTrend(transactions, month, isReadOnly);
   const breakdown = getCategoryBreakdown(transactions, categories, month);
   const totalExpenses = calculateExpenses(transactions, month);
   const totalBudgetLimit = calculateTotalBudgetLimit(budgets, month);
@@ -49,6 +49,8 @@ export const ReportsScreen = () => {
             yAxisLabel=""
             yAxisSuffix=""
             withInnerLines={false}
+            showValuesOnTopOfBars
+            verticalLabelRotation={isReadOnly ? 290 : 0}
             chartConfig={{
               backgroundGradientFrom: theme.colors.surface,
               backgroundGradientTo: theme.colors.surface,
