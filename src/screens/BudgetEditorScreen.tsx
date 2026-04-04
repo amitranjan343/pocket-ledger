@@ -568,6 +568,7 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 10,
     marginTop: 8,
+    marginBottom: 20,
   },
   footerLabel: {
     fontSize: 13,
