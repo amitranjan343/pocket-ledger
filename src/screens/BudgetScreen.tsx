@@ -17,6 +17,7 @@ export const BudgetScreen = () => {
   const transactions = useAppSelector((state) => state.transactions.items);
   const categories = useAppSelector((state) => state.categories.items);
   const progress = getBudgetProgress(budgets, transactions, categories, month);
+  const visibleProgress = progress.filter((item) => !(item.limitAmount === 0 && item.spent === 0));
   const [limitAmount, setLimitAmount] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
 
@@ -75,7 +76,15 @@ export const BudgetScreen = () => {
 
       <SectionCard title="Budget progress" subtitle="Remaining budget and threshold alerts">
         <View style={styles.progressList}>
-          {progress.map((item) => {
+          {visibleProgress.length === 0 ? (
+            <View style={[styles.emptyState, { backgroundColor: theme.colors.mutedSurface }]}>
+              <Text style={[styles.emptyStateTitle, { color: theme.colors.text }]}>No budget progress yet</Text>
+              <Text style={[styles.emptyStateText, { color: theme.colors.subtext }]}>
+                Add a budget or start spending in a category to see your progress here.
+              </Text>
+            </View>
+          ) : (
+            visibleProgress.map((item) => {
             const alertColor =
               item.progress >= 1 ? theme.colors.danger : item.progress >= item.warningThreshold ? theme.colors.warning : theme.colors.success;
 
@@ -106,7 +115,8 @@ export const BudgetScreen = () => {
                 </View>
               </View>
             );
-          })}
+            })
+          )}
         </View>
       </SectionCard>
     </ScreenContainer>
@@ -157,6 +167,19 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 14,
     gap: 12,
+  },
+  emptyState: {
+    borderRadius: 18,
+    padding: 18,
+    gap: 6,
+  },
+  emptyStateTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  emptyStateText: {
+    fontSize: 13,
+    lineHeight: 19,
   },
   progressHeader: {
     flexDirection: "row",
