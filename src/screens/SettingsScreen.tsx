@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Alert, DevSettings, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { DevSettings, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
-import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { AppBanner } from "../components/AppBanner";
+import { AppDialog } from "../components/AppDialog";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -71,6 +71,8 @@ export const SettingsScreen = () => {
   const [color, setColor] = useState(colorOptions[0]);
   const [monthPickerVisible, setMonthPickerVisible] = useState(false);
   const [confirmDataSourceMode, setConfirmDataSourceMode] = useState<"real" | "dummy" | null>(null);
+  const [resetDummyDialogVisible, setResetDummyDialogVisible] = useState(false);
+  const [biometricInfoVisible, setBiometricInfoVisible] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
   const [categoryMessage, setCategoryMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
   const [dataSourceMessage, setDataSourceMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
@@ -107,7 +109,7 @@ export const SettingsScreen = () => {
     if (enabled) {
       const compatible = await LocalAuthentication.hasHardwareAsync();
       if (!compatible) {
-        Alert.alert("Biometrics unavailable", "This device does not support fingerprint or face unlock.");
+        setBiometricInfoVisible(true);
         return;
       }
     }
@@ -214,26 +216,7 @@ export const SettingsScreen = () => {
   };
 
   const onResetDummyData = () => {
-    Alert.alert("Reset dummy data?", "This will rebuild the dummy database and restart the app.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Reset",
-        style: "destructive",
-        onPress: async () => {
-          setIsSwitchingDataSource(true);
-          setDataSourceMessage(null);
-
-          try {
-            await resetDummyDatabase();
-            reloadApp();
-          } catch (error) {
-            const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
-            setDataSourceMessage({ text: message, tone: "error" });
-            setIsSwitchingDataSource(false);
-          }
-        },
-      },
-    ]);
+    setResetDummyDialogVisible(true);
   };
 
   return (
@@ -451,42 +434,77 @@ export const SettingsScreen = () => {
           </View>
         </Modal>
 
-        <Modal
-          transparent
+        <AppDialog
           visible={confirmDataSourceMode !== null}
-          animationType="fade"
-          onRequestClose={() => setConfirmDataSourceMode(null)}
-        >
-          <View style={styles.confirmOverlay}>
-            <Pressable style={styles.backdrop} onPress={() => setConfirmDataSourceMode(null)}>
-              <BlurView
-                intensity={100}
-                tint={theme.isDark ? "dark" : "light"}
-                style={StyleSheet.absoluteFillObject}
-              />
-            </Pressable>
-            <View style={[styles.confirmCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-              <Text style={[styles.confirmTitle, { color: theme.colors.text }]}>Switch data source?</Text>
-              <Text style={[styles.confirmText, { color: theme.colors.subtext }]}>
-                Switching data source will restart the app and may affect your session. Continue?
-              </Text>
-              <View style={styles.confirmActions}>
-                <PrimaryButton title="Cancel" variant="secondary" onPress={() => setConfirmDataSourceMode(null)} />
-                <PrimaryButton
-                  title="Continue"
-                  onPress={() => {
-                    if (!confirmDataSourceMode) {
-                      return;
-                    }
-                    const nextMode = confirmDataSourceMode;
-                    setConfirmDataSourceMode(null);
-                    void executeDataSourceSwitch(nextMode);
-                  }}
-                />
-              </View>
-            </View>
-          </View>
-        </Modal>
+          title="Switch data source?"
+          message="Switching data source will restart the app and may affect your session. Continue?"
+          onClose={() => setConfirmDataSourceMode(null)}
+          actions={[
+            {
+              label: "Cancel",
+              variant: "secondary",
+              onPress: () => setConfirmDataSourceMode(null),
+            },
+            {
+              label: "Continue",
+              onPress: () => {
+                if (!confirmDataSourceMode) {
+                  return;
+                }
+                const nextMode = confirmDataSourceMode;
+                setConfirmDataSourceMode(null);
+                void executeDataSourceSwitch(nextMode);
+              },
+            },
+          ]}
+        />
+
+        <AppDialog
+          visible={resetDummyDialogVisible}
+          title="Reset dummy data?"
+          message="This will rebuild the dummy database and restart the app."
+          onClose={() => setResetDummyDialogVisible(false)}
+          actions={[
+            {
+              label: "Cancel",
+              variant: "secondary",
+              onPress: () => setResetDummyDialogVisible(false),
+            },
+            {
+              label: "Reset",
+              variant: "danger",
+              onPress: () => {
+                setResetDummyDialogVisible(false);
+                void (async () => {
+                  setIsSwitchingDataSource(true);
+                  setDataSourceMessage(null);
+
+                  try {
+                    await resetDummyDatabase();
+                    reloadApp();
+                  } catch (error) {
+                    const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
+                    setDataSourceMessage({ text: message, tone: "error" });
+                    setIsSwitchingDataSource(false);
+                  }
+                })();
+              },
+            },
+          ]}
+        />
+
+        <AppDialog
+          visible={biometricInfoVisible}
+          title="Biometrics unavailable"
+          message="This device does not support fingerprint or face unlock."
+          onClose={() => setBiometricInfoVisible(false)}
+          actions={[
+            {
+              label: "OK",
+              onPress: () => setBiometricInfoVisible(false),
+            },
+          ]}
+        />
       </ScreenContainer>
     </View>
   );
@@ -643,33 +661,6 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: "700",
-  },
-  confirmOverlay: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  confirmCard: {
-    width: "100%",
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 20,
-    gap: 12,
-  },
-  confirmTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-  },
-  confirmText: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  confirmActions: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: 4,
-    justifyContent: "space-between"
   },
   optionRow: {
     flexDirection: "row",
