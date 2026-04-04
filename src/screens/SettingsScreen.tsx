@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer } from "../components/ScreenContainer";
@@ -11,8 +11,45 @@ import { saveSettings } from "../store/settingsSlice";
 import { ThemePreference } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
 
-const iconOptions = ["cafe-outline", "car-outline", "game-controller-outline", "gift-outline"];
-const colorOptions = ["#D96C54", "#3B82F6", "#10B981", "#8B5CF6"];
+const iconOptions = [
+  "restaurant-outline",
+  "car-outline",
+  "train-outline",
+  "home-outline",
+  "flash-outline",
+  "water-outline",
+  "bag-handle-outline",
+  "cart-outline",
+  "film-outline",
+  "game-controller-outline",
+  "medical-outline",
+  "fitness-outline",
+  "school-outline",
+  "book-outline",
+  "shirt-outline",
+  "paw-outline",
+  "phone-portrait-outline",
+  "gift-outline",
+  "airplane-outline",
+  "receipt-outline",
+  "wallet-outline",
+];
+const colorOptions = [
+  "#D96C54",
+  "#E76F51",
+  "#F4A261",
+  "#E9C46A",
+  "#2A9D8F",
+  "#16A34A",
+  "#3B82F6",
+  "#2563EB",
+  "#06B6D4",
+  "#6366F1",
+  "#8B5CF6",
+  "#EC4899",
+  "#EF4444",
+  "#6B7280",
+];
 
 export const SettingsScreen = () => {
   const dispatch = useAppDispatch();
@@ -100,7 +137,8 @@ export const SettingsScreen = () => {
           placeholderTextColor={theme.colors.subtext}
           style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
         />
-        <View style={styles.optionsWrap}>
+        <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose an icon</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
           {iconOptions.map((option) => (
             <Pressable
               key={option}
@@ -110,8 +148,9 @@ export const SettingsScreen = () => {
               <Ionicons name={option as keyof typeof Ionicons.glyphMap} size={18} color={icon === option ? "#FFFFFF" : theme.colors.text} />
             </Pressable>
           ))}
-        </View>
-        <View style={styles.optionsWrap}>
+        </ScrollView>
+        <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose a color</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
           {colorOptions.map((option) => (
             <Pressable
               key={option}
@@ -125,7 +164,7 @@ export const SettingsScreen = () => {
               ]}
             />
           ))}
-        </View>
+        </ScrollView>
         <PrimaryButton title="Add Category" onPress={() => void submitCategory()} />
       </SectionCard>
     </ScreenContainer>
@@ -176,10 +215,21 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 15,
   },
+  pickerLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
   optionsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 10,
+  },
+  scrollOptionsWrap: {
+    flexDirection: "row",
+    gap: 10,
+    paddingRight: 6,
   },
   iconChip: {
     width: 44,
