@@ -7,13 +7,20 @@ export const ScreenContainer = ({
   children,
   scrollable = true,
   includeTopInset = true,
+  includeBottomInset = false,
 }: {
   children: ReactNode;
   scrollable?: boolean;
   includeTopInset?: boolean;
+  includeBottomInset?: boolean;
 }) => {
   const { theme } = useAppTheme();
-  const edges = includeTopInset ? (["top", "left", "right", "bottom"] as const) : (["left", "right", "bottom"] as const);
+  const edges = [
+    "left",
+    "right",
+    ...(includeTopInset ? (["top"] as const) : []),
+    ...(includeBottomInset ? (["bottom"] as const) : []),
+  ] as const;
 
   if (!scrollable) {
     return (

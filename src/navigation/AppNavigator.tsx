@@ -45,7 +45,7 @@ function TabsNavigator() {
           borderTopColor: theme.colors.border,
           height: 58 + bottomInset,
           paddingBottom: bottomInset,
-          paddingTop: 8,
+          paddingTop: 4,
         },
         tabBarItemStyle: {
           paddingVertical: 4,
