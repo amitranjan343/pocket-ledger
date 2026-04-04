@@ -1,4 +1,4 @@
-import { getDatabase } from "./database";
+import { getDatabase, getGlobalPreferences, saveGlobalPreferences } from "./database";
 import { Budget, Category, Settings, Transaction } from "../types";
 import { compareMonthKeysDesc, getCurrentMonthKey } from "../utils/date";
 
@@ -84,26 +84,19 @@ export const financeService = {
   },
 
   async getSettings() {
-    const db = await getDatabase();
-    const settings = await db.getFirstAsync<{
-      biometricEnabled: number;
-      themePreference: Settings["themePreference"];
-      selectedMonth: string;
-    }>("SELECT biometricEnabled, themePreference, selectedMonth FROM settings WHERE id = 1");
+    const globalPreferences = await getGlobalPreferences();
 
     return {
-      biometricEnabled: Boolean(settings?.biometricEnabled),
-      themePreference: settings?.themePreference ?? "system",
-      selectedMonth: settings?.selectedMonth || getCurrentMonthKey(),
+      biometricEnabled: globalPreferences.biometricEnabled,
+      themePreference: globalPreferences.themePreference as Settings["themePreference"],
     } as Settings;
   },
 
   async saveSettings(settings: Settings) {
-    const db = await getDatabase();
-    await db.runAsync(
-      "INSERT OR REPLACE INTO settings (id, biometricEnabled, themePreference, selectedMonth) VALUES (1, ?, ?, ?)",
-      [Number(settings.biometricEnabled), settings.themePreference, settings.selectedMonth],
-    );
+    await saveGlobalPreferences({
+      biometricEnabled: settings.biometricEnabled,
+      themePreference: settings.themePreference,
+    });
     return settings;
   },
 

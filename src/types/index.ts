@@ -31,7 +31,6 @@ export interface Budget {
 export interface Settings {
   biometricEnabled: boolean;
   themePreference: ThemePreference;
-  selectedMonth: string;
 }
 
 export interface TransactionFilters {

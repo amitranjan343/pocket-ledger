@@ -15,5 +15,4 @@ export const seedCategories: Omit<Category, "id">[] = [
 export const seedSettings: Settings = {
   biometricEnabled: false,
   themePreference: "system",
-  selectedMonth: currentMonth,
 };

@@ -9,6 +9,7 @@ import { loadTransactions } from "./transactionsSlice";
 import { DataSourceMode, getDataSourceMode } from "../services/database";
 
 interface SettingsState extends Settings {
+  selectedMonth: string;
   availableMonths: string[];
   dataSourceMode: DataSourceMode;
 }
@@ -27,14 +28,6 @@ export const loadAvailableMonths = createAsyncThunk("settings/loadAvailableMonth
 export const loadDataSourceMode = createAsyncThunk("settings/loadDataSourceMode", getDataSourceMode);
 export const setSelectedMonth = createAsyncThunk("settings/setSelectedMonth", async (month: string, { dispatch, getState }) => {
   const typedDispatch = dispatch as AppDispatch;
-  const state = getState() as RootState;
-  const nextSettings: Settings = {
-    biometricEnabled: state.settings.biometricEnabled,
-    themePreference: state.settings.themePreference,
-    selectedMonth: month,
-  };
-
-  await financeService.saveSettings(nextSettings);
   await Promise.all([typedDispatch(loadTransactions(month)), typedDispatch(loadBudgets(month))]);
 
   return month;

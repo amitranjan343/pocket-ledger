@@ -6,6 +6,8 @@ import { seedCategories, seedSettings } from "../utils/seed";
 export type DataSourceMode = "real" | "dummy";
 
 const DATA_SOURCE_MODE_KEY = "pocketledger.dataSourceMode";
+const BIOMETRIC_ENABLED_KEY = "pocketledger.biometricEnabled";
+const THEME_PREFERENCE_KEY = "pocketledger.themePreference";
 const REAL_DB_NAME = "pocketledger-real.db";
 const DUMMY_DB_NAME = "pocketledger-dummy.db";
 
@@ -16,6 +18,16 @@ export const initializeAppConfig = async () => {
   const currentMode = await AsyncStorage.getItem(DATA_SOURCE_MODE_KEY);
   if (!currentMode) {
     await AsyncStorage.setItem(DATA_SOURCE_MODE_KEY, "real");
+  }
+
+  const biometricEnabled = await AsyncStorage.getItem(BIOMETRIC_ENABLED_KEY);
+  if (biometricEnabled === null) {
+    await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, String(seedSettings.biometricEnabled));
+  }
+
+  const themePreference = await AsyncStorage.getItem(THEME_PREFERENCE_KEY);
+  if (!themePreference) {
+    await AsyncStorage.setItem(THEME_PREFERENCE_KEY, seedSettings.themePreference);
   }
 };
 
@@ -28,6 +40,33 @@ export const getDataSourceMode = async (): Promise<DataSourceMode> => {
 export const setDataSourceMode = async (mode: DataSourceMode) => {
   await initializeAppConfig();
   await AsyncStorage.setItem(DATA_SOURCE_MODE_KEY, mode);
+};
+
+export const getGlobalPreferences = async () => {
+  await initializeAppConfig();
+  const [biometricEnabled, themePreference] = await Promise.all([
+    AsyncStorage.getItem(BIOMETRIC_ENABLED_KEY),
+    AsyncStorage.getItem(THEME_PREFERENCE_KEY),
+  ]);
+
+  return {
+    biometricEnabled: biometricEnabled === "true",
+    themePreference: themePreference ?? seedSettings.themePreference,
+  };
+};
+
+export const saveGlobalPreferences = async ({
+  biometricEnabled,
+  themePreference,
+}: {
+  biometricEnabled: boolean;
+  themePreference: string;
+}) => {
+  await initializeAppConfig();
+  await Promise.all([
+    AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, String(biometricEnabled)),
+    AsyncStorage.setItem(THEME_PREFERENCE_KEY, themePreference),
+  ]);
 };
 
 const getDatabaseNameForMode = (mode: DataSourceMode) => (mode === "dummy" ? DUMMY_DB_NAME : REAL_DB_NAME);
@@ -83,12 +122,6 @@ const ensureSchema = async (db: SQLite.SQLiteDatabase) => {
       notes TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (categoryId) REFERENCES categories(id)
     );
-    CREATE TABLE IF NOT EXISTS settings (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      biometricEnabled INTEGER NOT NULL DEFAULT 0,
-      themePreference TEXT NOT NULL DEFAULT 'system',
-      selectedMonth TEXT NOT NULL DEFAULT ''
-    );
   `);
 };
 
@@ -99,11 +132,6 @@ const seedBaseData = async (db: SQLite.SQLiteDatabase) => {
       [category.name, category.icon, category.color, category.isDefault],
     );
   }
-
-  await db.runAsync(
-    "INSERT INTO settings (id, biometricEnabled, themePreference, selectedMonth) VALUES (1, ?, ?, ?)",
-    [Number(seedSettings.biometricEnabled), seedSettings.themePreference, seedSettings.selectedMonth],
-  );
 };
 
 const buildCategoryMap = async (db: SQLite.SQLiteDatabase) => {
@@ -161,7 +189,6 @@ export const resetDummyDatabase = async () => {
     DROP TABLE IF EXISTS transactions;
     DROP TABLE IF EXISTS budgets;
     DROP TABLE IF EXISTS categories;
-    DROP TABLE IF EXISTS settings;
   `);
   await db.closeAsync();
 
