@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer } from "../components/ScreenContainer";
@@ -10,7 +10,7 @@ import { addCategory } from "../store/categoriesSlice";
 import { saveSettings, selectAvailableMonths, setSelectedMonth } from "../store/settingsSlice";
 import { ThemePreference } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { buildMonthlyExportCsv } from "../utils/csv";
+import { saveMonthlyExportCsv } from "../utils/csv";
 import { getCurrentMonthKey, getMonthLabel } from "../utils/date";
 
 const iconOptions = [
@@ -65,6 +65,16 @@ export const SettingsScreen = () => {
   const [icon, setIcon] = useState(iconOptions[0]);
   const [color, setColor] = useState(colorOptions[0]);
   const [monthPickerVisible, setMonthPickerVisible] = useState(false);
+  const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!downloadMessage) {
+      return;
+    }
+
+    const timeout = setTimeout(() => setDownloadMessage(null), 2800);
+    return () => clearTimeout(timeout);
+  }, [downloadMessage]);
 
   const updateBiometric = async (enabled: boolean) => {
     if (enabled) {
@@ -96,162 +106,174 @@ export const SettingsScreen = () => {
   };
 
   const exportSelectedMonthCsv = async () => {
-    const csv = buildMonthlyExportCsv({
-      month: settings.selectedMonth,
-      transactions,
-      budgets,
-      categories,
-    });
+    try {
+      const { fileUri, fileName } = await saveMonthlyExportCsv({
+        month: settings.selectedMonth,
+        transactions,
+        budgets,
+        categories,
+      });
 
-    await Share.share({
-      title: `${getMonthLabel(settings.selectedMonth)} export`,
-      message: csv,
-      url: `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`,
-    });
+      setDownloadMessage(`${fileName} downloaded`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save the CSV file.";
+      Alert.alert("Export failed", message);
+    }
   };
 
   return (
-    <ScreenContainer>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Settings</Text>
-        <Text style={[styles.caption, { color: theme.colors.subtext }]}>
-          Personalize the theme, choose the active month, and manage categories.
-        </Text>
-      </View>
-
-      <SectionCard title="Month view" subtitle="Switch between the current month and historical snapshots">
-        <View style={styles.monthPickerWrap}>
-          <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Selected month</Text>
-          <Pressable
-            onPress={() => setMonthPickerVisible(true)}
-            style={[styles.monthSelector, { backgroundColor: theme.colors.mutedSurface, borderColor: theme.colors.border }]}
-          >
-            <View style={styles.monthOptionText}>
-              <Text style={[styles.monthSelectorTitle, { color: theme.colors.text }]}>{getMonthLabel(settings.selectedMonth)}</Text>
-              <Text style={[styles.monthSelectorMeta, { color: theme.colors.subtext }]}>
-                {settings.selectedMonth === getCurrentMonthKey() ? "Current month view" : "Historical month view"}
-              </Text>
-            </View>
-            <Ionicons name="chevron-down-outline" size={18} color={theme.colors.subtext} />
-          </Pressable>
-          <PrimaryButton title="Export CSV" variant="secondary" onPress={() => void exportSelectedMonthCsv()} />
+    <View style={styles.screen}>
+      <ScreenContainer>
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: theme.colors.text }]}>Settings</Text>
+          <Text style={[styles.caption, { color: theme.colors.subtext }]}>
+            Personalize the theme, choose the active month, and manage categories.
+          </Text>
         </View>
-      </SectionCard>
 
-      <SectionCard title="Appearance" subtitle="Choose your preferred theme">
-        <View style={styles.segmentWrap}>
-          {(["system", "light", "dark"] as ThemePreference[]).map((preference) => {
-            const active = settings.themePreference === preference;
-            return (
-              <Pressable
-                key={preference}
-                onPress={() => void dispatch(saveSettings({ ...settings, themePreference: preference }))}
-                style={[styles.segment, { backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface }]}
-              >
-                <Text style={{ color: active ? "#FFFFFF" : theme.colors.text, fontWeight: "700" }}>{preference}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </SectionCard>
-
-      <SectionCard title="Security" subtitle="Optional device authentication">
-        <View style={styles.row}>
-          <View style={styles.rowTextWrap}>
-            <Text style={[styles.rowTitle, { color: theme.colors.text }]}>Biometric lock</Text>
-            <Text style={[styles.rowMeta, { color: theme.colors.subtext }]}>Prompt on app launch when enabled</Text>
-          </View>
-          <Switch
-            value={settings.biometricEnabled}
-            onValueChange={(value) => void updateBiometric(value)}
-            trackColor={{ true: theme.colors.primary }}
-          />
-        </View>
-      </SectionCard>
-
-      <SectionCard title="Custom categories" subtitle={`You currently have ${categories.length} categories`}>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="Category name"
-          placeholderTextColor={theme.colors.subtext}
-          style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
-        />
-        <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose an icon</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
-          {iconOptions.map((option) => (
+        <SectionCard title="Month view" subtitle="Switch between the current month and historical snapshots">
+          <View style={styles.monthPickerWrap}>
+            <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Selected month</Text>
             <Pressable
-              key={option}
-              onPress={() => setIcon(option)}
-              style={[styles.iconChip, { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface }]}
+              onPress={() => setMonthPickerVisible(true)}
+              style={[styles.monthSelector, { backgroundColor: theme.colors.mutedSurface, borderColor: theme.colors.border }]}
             >
-              <Ionicons name={option as keyof typeof Ionicons.glyphMap} size={18} color={icon === option ? "#FFFFFF" : theme.colors.text} />
+              <View style={styles.monthOptionText}>
+                <Text style={[styles.monthSelectorTitle, { color: theme.colors.text }]}>{getMonthLabel(settings.selectedMonth)}</Text>
+                <Text style={[styles.monthSelectorMeta, { color: theme.colors.subtext }]}>
+                  {settings.selectedMonth === getCurrentMonthKey() ? "Current month view" : "Historical month view"}
+                </Text>
+              </View>
+              <Ionicons name="chevron-down-outline" size={18} color={theme.colors.subtext} />
             </Pressable>
-          ))}
-        </ScrollView>
-        <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose a color</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
-          {colorOptions.map((option) => (
-            <Pressable
-              key={option}
-              onPress={() => setColor(option)}
-              style={[
-                styles.colorChip,
-                {
-                  backgroundColor: option,
-                  borderColor: color === option ? theme.colors.text : "transparent",
-                },
-              ]}
-            />
-          ))}
-        </ScrollView>
-        <PrimaryButton title="Add Category" onPress={() => void submitCategory()} />
-      </SectionCard>
-
-      <Modal transparent visible={monthPickerVisible} animationType="slide" onRequestClose={() => setMonthPickerVisible(false)}>
-        <View style={styles.modalWrap}>
-          <Pressable style={styles.backdrop} onPress={() => setMonthPickerVisible(false)} />
-          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Choose month</Text>
-              <Pressable onPress={() => setMonthPickerVisible(false)}>
-                <Ionicons name="close-outline" size={24} color={theme.colors.text} />
-              </Pressable>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {availableMonths.map((month) => {
-                const active = settings.selectedMonth === month;
-                const isCurrent = month === getCurrentMonthKey();
-
-                return (
-                  <Pressable
-                    key={month}
-                    onPress={() => {
-                      void dispatch(setSelectedMonth(month));
-                      setMonthPickerVisible(false);
-                    }}
-                    style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
-                  >
-                    <View style={styles.monthOptionText}>
-                      <Text style={[styles.optionText, { color: theme.colors.text }]}>{getMonthLabel(month)}</Text>
-                      <Text style={[styles.optionMeta, { color: theme.colors.subtext }]}>
-                        {isCurrent ? "Current month view" : "Historical month view"}
-                      </Text>
-                    </View>
-                    {active ? <Ionicons name="checkmark-outline" size={18} color={theme.colors.primary} /> : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            <PrimaryButton title="Export CSV" variant="secondary" onPress={() => void exportSelectedMonthCsv()} />
           </View>
+        </SectionCard>
+
+        <SectionCard title="Appearance" subtitle="Choose your preferred theme">
+          <View style={styles.segmentWrap}>
+            {(["system", "light", "dark"] as ThemePreference[]).map((preference) => {
+              const active = settings.themePreference === preference;
+              return (
+                <Pressable
+                  key={preference}
+                  onPress={() => void dispatch(saveSettings({ ...settings, themePreference: preference }))}
+                  style={[styles.segment, { backgroundColor: active ? theme.colors.primary : theme.colors.mutedSurface }]}
+                >
+                  <Text style={{ color: active ? "#FFFFFF" : theme.colors.text, fontWeight: "700" }}>{preference}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </SectionCard>
+
+        <SectionCard title="Security" subtitle="Optional device authentication">
+          <View style={styles.row}>
+            <View style={styles.rowTextWrap}>
+              <Text style={[styles.rowTitle, { color: theme.colors.text }]}>Biometric lock</Text>
+              <Text style={[styles.rowMeta, { color: theme.colors.subtext }]}>Prompt on app launch when enabled</Text>
+            </View>
+            <Switch
+              value={settings.biometricEnabled}
+              onValueChange={(value) => void updateBiometric(value)}
+              trackColor={{ true: theme.colors.primary }}
+            />
+          </View>
+        </SectionCard>
+
+        <SectionCard title="Custom categories" subtitle={`You currently have ${categories.length} categories`}>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Category name"
+            placeholderTextColor={theme.colors.subtext}
+            style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
+          />
+          <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose an icon</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
+            {iconOptions.map((option) => (
+              <Pressable
+                key={option}
+                onPress={() => setIcon(option)}
+                style={[styles.iconChip, { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface }]}
+              >
+                <Ionicons name={option as keyof typeof Ionicons.glyphMap} size={18} color={icon === option ? "#FFFFFF" : theme.colors.text} />
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose a color</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
+            {colorOptions.map((option) => (
+              <Pressable
+                key={option}
+                onPress={() => setColor(option)}
+                style={[
+                  styles.colorChip,
+                  {
+                    backgroundColor: option,
+                    borderColor: color === option ? theme.colors.text : "transparent",
+                  },
+                ]}
+              />
+            ))}
+          </ScrollView>
+          <PrimaryButton title="Add Category" onPress={() => void submitCategory()} />
+        </SectionCard>
+
+        <Modal transparent visible={monthPickerVisible} animationType="slide" onRequestClose={() => setMonthPickerVisible(false)}>
+          <View style={styles.modalWrap}>
+            <Pressable style={styles.backdrop} onPress={() => setMonthPickerVisible(false)} />
+            <View style={[styles.modalCard, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Choose month</Text>
+                <Pressable onPress={() => setMonthPickerVisible(false)}>
+                  <Ionicons name="close-outline" size={24} color={theme.colors.text} />
+                </Pressable>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {availableMonths.map((month) => {
+                  const active = settings.selectedMonth === month;
+                  const isCurrent = month === getCurrentMonthKey();
+
+                  return (
+                    <Pressable
+                      key={month}
+                      onPress={() => {
+                        void dispatch(setSelectedMonth(month));
+                        setMonthPickerVisible(false);
+                      }}
+                      style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
+                    >
+                      <View style={styles.monthOptionText}>
+                        <Text style={[styles.optionText, { color: theme.colors.text }]}>{getMonthLabel(month)}</Text>
+                        <Text style={[styles.optionMeta, { color: theme.colors.subtext }]}>
+                          {isCurrent ? "Current month view" : "Historical month view"}
+                        </Text>
+                      </View>
+                      {active ? <Ionicons name="checkmark-outline" size={18} color={theme.colors.primary} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      </ScreenContainer>
+
+      {downloadMessage ? (
+        <View style={styles.toastWrap} pointerEvents="none">
+          <Text style={[styles.toastText, { color: theme.colors.subtext }]}>{downloadMessage}</Text>
         </View>
-      </Modal>
-    </ScreenContainer>
+      ) : null}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   header: {
     gap: 4,
   },
@@ -389,5 +411,16 @@ const styles = StyleSheet.create({
   },
   optionMeta: {
     fontSize: 12,
+  },
+  toastWrap: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 20,
+    alignItems: "center",
+  },
+  toastText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
 });

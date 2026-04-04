@@ -1,3 +1,4 @@
+import * as FileSystem from "expo-file-system/legacy";
 import { Budget, Category, Transaction } from "../types";
 import { formatDisplayDate, getMonthLabel } from "./date";
 
@@ -62,4 +63,39 @@ export const buildMonthlyExportCsv = ({
   }
 
   return lines.join("\n");
+};
+
+export const saveMonthlyExportCsv = async ({
+  month,
+  transactions,
+  budgets,
+  categories,
+}: {
+  month: string;
+  transactions: Transaction[];
+  budgets: Budget[];
+  categories: Category[];
+}) => {
+  const csv = buildMonthlyExportCsv({
+    month,
+    transactions,
+    budgets,
+    categories,
+  });
+
+  if (!FileSystem.documentDirectory) {
+    throw new Error("Local document storage is unavailable on this device.");
+  }
+
+  const fileName = `pocketledger-${month}.csv`;
+  const fileUri = `${FileSystem.documentDirectory}${fileName}`;
+
+  await FileSystem.writeAsStringAsync(fileUri, csv, {
+    encoding: FileSystem.EncodingType.UTF8,
+  });
+
+  return {
+    fileName,
+    fileUri,
+  };
 };
