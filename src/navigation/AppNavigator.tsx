@@ -34,7 +34,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 function TabsNavigator() {
   const { theme } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, 10);
+  const bottomInset = insets.bottom + 10; // Add extra padding to prevent UI elements from being too close to the edge on devices with gesture navigation
 
   return (
     <Tab.Navigator
