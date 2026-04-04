@@ -127,6 +127,7 @@ export const getBudgetProgress = (budgets: Budget[], transactions: Transaction[]
           month,
           limitAmount: 0,
           warningThreshold: 0.8,
+          notes: "",
         };
       const spent = transactionByCategory[category.id] ?? 0;
 
@@ -176,6 +177,7 @@ export const getBudgetProgress = (budgets: Budget[], transactions: Transaction[]
         month,
         limitAmount: overallLimit,
         warningThreshold: 0.8,
+        notes: "",
         categoryName: "Overall",
         spent: overallSpent,
         remaining: overallLimit - overallSpent,

@@ -64,24 +64,28 @@ export const seedBudgets = (categoryMap: Record<string, number>): Omit<Budget, "
     month: currentMonth,
     limitAmount: 25000,
     warningThreshold: 0.8,
+    notes: "Flexible spending cushion",
   },
   {
     categoryId: categoryMap.Food,
     month: currentMonth,
     limitAmount: 6000,
     warningThreshold: 0.75,
+    notes: "Dining and grocery top-ups",
   },
   {
     categoryId: categoryMap.Travel,
     month: currentMonth,
     limitAmount: 5000,
     warningThreshold: 0.8,
+    notes: "Metro, cabs, and recharge",
   },
   {
     categoryId: categoryMap.Bills,
     month: currentMonth,
     limitAmount: 7000,
     warningThreshold: 0.9,
+    notes: "Utilities and recurring payments",
   },
 ];
 

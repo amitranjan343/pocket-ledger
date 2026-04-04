@@ -63,15 +63,15 @@ export const financeService = {
 
     if (budget.id) {
       await db.runAsync(
-        "UPDATE budgets SET categoryId = ?, month = ?, limitAmount = ?, warningThreshold = ? WHERE id = ?",
-        [budget.categoryId, budget.month, budget.limitAmount, budget.warningThreshold, budget.id],
+        "UPDATE budgets SET categoryId = ?, month = ?, limitAmount = ?, warningThreshold = ?, notes = ? WHERE id = ?",
+        [budget.categoryId, budget.month, budget.limitAmount, budget.warningThreshold, budget.notes, budget.id],
       );
       return budget as Budget;
     }
 
     const result = await db.runAsync(
-      "INSERT INTO budgets (categoryId, month, limitAmount, warningThreshold) VALUES (?, ?, ?, ?)",
-      [budget.categoryId, budget.month, budget.limitAmount, budget.warningThreshold],
+      "INSERT INTO budgets (categoryId, month, limitAmount, warningThreshold, notes) VALUES (?, ?, ?, ?, ?)",
+      [budget.categoryId, budget.month, budget.limitAmount, budget.warningThreshold, budget.notes],
     );
     return {
       ...budget,

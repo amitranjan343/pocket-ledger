@@ -38,6 +38,7 @@ export const initializeDatabase = async () => {
       month TEXT NOT NULL,
       limitAmount REAL NOT NULL,
       warningThreshold REAL NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (categoryId) REFERENCES categories(id)
     );
     CREATE TABLE IF NOT EXISTS settings (
@@ -46,6 +47,12 @@ export const initializeDatabase = async () => {
       themePreference TEXT NOT NULL DEFAULT 'system'
     );
   `);
+
+  const budgetColumns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(budgets)");
+  const hasNotesColumn = budgetColumns.some((column) => column.name === "notes");
+  if (!hasNotesColumn) {
+    await db.execAsync("ALTER TABLE budgets ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+  }
 
   const existingCategories = await db.getFirstAsync<{ count: number }>("SELECT COUNT(*) as count FROM categories");
 
@@ -76,8 +83,8 @@ export const initializeDatabase = async () => {
 
   for (const budget of seedBudgets(categoryMap)) {
     await db.runAsync(
-      "INSERT INTO budgets (categoryId, month, limitAmount, warningThreshold) VALUES (?, ?, ?, ?)",
-      [budget.categoryId, budget.month, budget.limitAmount, budget.warningThreshold],
+      "INSERT INTO budgets (categoryId, month, limitAmount, warningThreshold, notes) VALUES (?, ?, ?, ?, ?)",
+      [budget.categoryId, budget.month, budget.limitAmount, budget.warningThreshold, budget.notes],
     );
   }
 

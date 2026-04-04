@@ -25,6 +25,7 @@ export interface Budget {
   month: string;
   limitAmount: number;
   warningThreshold: number;
+  notes: string;
 }
 
 export interface Settings {

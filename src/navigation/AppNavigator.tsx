@@ -10,6 +10,7 @@ import { BudgetScreen } from "../screens/BudgetScreen";
 import { ReportsScreen } from "../screens/ReportsScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
 import { TransactionEditorScreen } from "../screens/TransactionEditorScreen";
+import { BudgetEditorScreen } from "../screens/BudgetEditorScreen";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { Transaction } from "../types";
 
@@ -24,6 +25,7 @@ export type TabParamList = {
 export type RootStackParamList = {
   Tabs: undefined;
   TransactionEditor: { transaction?: Transaction } | undefined;
+  BudgetEditor: { mode: "create" | "modify" };
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -88,6 +90,16 @@ export function AppNavigator() {
           headerStyle: { backgroundColor: theme.colors.surface },
           headerTintColor: theme.colors.text,
         }}
+      />
+      <Stack.Screen
+        name="BudgetEditor"
+        component={BudgetEditorScreen}
+        options={({ route }) => ({
+          presentation: "modal",
+          title: route.params.mode === "modify" ? "Modify Budget" : "Create Budget",
+          headerStyle: { backgroundColor: theme.colors.surface },
+          headerTintColor: theme.colors.text,
+        })}
       />
     </Stack.Navigator>
   );
