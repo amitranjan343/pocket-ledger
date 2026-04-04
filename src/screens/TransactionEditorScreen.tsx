@@ -1,7 +1,7 @@
 import React from "react";
 import { Alert } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
+import { AppBanner } from "../components/AppBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { TransactionForm } from "../components/TransactionForm";
 import { RootStackParamList } from "../navigation/AppNavigator";
@@ -22,7 +22,7 @@ export const TransactionEditorScreen = ({ navigation, route }: Props) => {
   if (isReadOnly) {
     return (
       <ScreenContainer scrollable={false} includeTopInset={false}>
-        <ReadOnlyBanner label={`Viewing ${getMonthLabel(selectedMonth)} in read-only mode. Switch back to the current month to make changes.`} />
+        <AppBanner label={`Viewing ${getMonthLabel(selectedMonth)} in read-only mode. Switch back to the current month to make changes.`} />
       </ScreenContainer>
     );
   }

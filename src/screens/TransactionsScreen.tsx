@@ -4,13 +4,13 @@ import { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { PrimaryButton } from "../components/PrimaryButton";
-import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
+import { AppBanner } from "../components/AppBanner";
 import { TransactionRow } from "../components/TransactionRow";
 import { EmptyState } from "../components/EmptyState";
 import { RootStackParamList, TabParamList } from "../navigation/AppNavigator";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { selectFilteredTransactions, setFilters } from "../store/transactionsSlice";
-import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
+import { selectIsDummyMode, selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { formatDisplayDate, formatCurrency, getMonthLabel } from "../utils/date";
 import { CompositeScreenProps } from "@react-navigation/native";
@@ -30,6 +30,7 @@ export const TransactionsScreen = ({ navigation }: Props) => {
   const filters = useAppSelector((state) => state.transactions.filters);
   const month = useAppSelector(selectSelectedMonth);
   const isReadOnly = useAppSelector(selectIsReadOnlyMode);
+  const isDummyMode = useAppSelector(selectIsDummyMode);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const groupedTransactions = useMemo(() => groupTransactionsByDate(transactions), [transactions]);
   const selectedTypes = getSelectedTypes(filters.type);
@@ -38,7 +39,8 @@ export const TransactionsScreen = ({ navigation }: Props) => {
   return (
     <>
       <ScreenContainer>
-      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(month)} transactions in read-only mode.`} /> : null}
+      {isDummyMode ? <AppBanner label="Using Dummy Data. Changes stay inside the synthetic test database." /> : null}
+      {isReadOnly ? <AppBanner label={`Viewing ${getMonthLabel(month)} transactions in read-only mode.`} /> : null}
 
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>

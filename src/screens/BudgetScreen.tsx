@@ -5,12 +5,12 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { StyleSheet, Text, View } from "react-native";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
-import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
+import { AppBanner } from "../components/AppBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { RootStackParamList, TabParamList } from "../navigation/AppNavigator";
 import { useAppSelector } from "../store/hooks";
-import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
+import { selectIsDummyMode, selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { formatCurrency, getMonthLabel } from "../utils/date";
 import { getBudgetProgress } from "../utils/finance";
@@ -24,6 +24,7 @@ export const BudgetScreen = ({ navigation }: Props) => {
   const { theme } = useAppTheme();
   const month = useAppSelector(selectSelectedMonth);
   const isReadOnly = useAppSelector(selectIsReadOnlyMode);
+  const isDummyMode = useAppSelector(selectIsDummyMode);
   const budgets = useAppSelector((state) => state.budgets.items);
   const transactions = useAppSelector((state) => state.transactions.items);
   const categories = useAppSelector((state) => state.categories.items);
@@ -34,7 +35,8 @@ export const BudgetScreen = ({ navigation }: Props) => {
 
   return (
     <ScreenContainer>
-      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(month)} budgets in read-only mode.`} /> : null}
+      {isDummyMode ? <AppBanner label="Using Dummy Data. Budget edits remain isolated from your real data." /> : null}
+      {isReadOnly ? <AppBanner label={`Viewing ${getMonthLabel(month)} budgets in read-only mode.`} /> : null}
 
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Budgets</Text>

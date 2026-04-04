@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeProvider";
 
-export const ReadOnlyBanner = ({ label }: { label: string }) => {
+export const AppBanner = ({ label }: { label: string }) => {
   const { theme } = useAppTheme();
 
   return (

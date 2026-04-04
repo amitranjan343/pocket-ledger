@@ -4,9 +4,9 @@ import { PieChart } from "react-native-chart-kit";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { SummaryCard } from "../components/SummaryCard";
-import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
+import { AppBanner } from "../components/AppBanner";
 import { useAppSelector } from "../store/hooks";
-import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
+import { selectIsDummyMode, selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { calculateExpenses, getCategoryBreakdown, calculateTotalBudgetLimit, getDashboardHighlights } from "../utils/finance";
 import { formatCurrency, formatDisplayDate, getMonthLabel } from "../utils/date";
@@ -21,6 +21,7 @@ export const DashboardScreen = () => {
   const budgets = useAppSelector((state) => state.budgets.items);
   const monthKey = useAppSelector(selectSelectedMonth);
   const isReadOnly = useAppSelector(selectIsReadOnlyMode);
+  const isDummyMode = useAppSelector(selectIsDummyMode);
   const totalExpenses = calculateExpenses(transactions, monthKey);
   const totalBudgetLimit = calculateTotalBudgetLimit(budgets, monthKey);
   const breakdown = getCategoryBreakdown(transactions, categories, monthKey);
@@ -43,7 +44,8 @@ export const DashboardScreen = () => {
 
   return (
     <ScreenContainer>
-      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(monthKey)} data in read-only mode.`} /> : null}
+      {isDummyMode ? <AppBanner label="Using Dummy Data. This view is backed by the synthetic test database." /> : null}
+      {isReadOnly ? <AppBanner label={`Viewing ${getMonthLabel(monthKey)} data in read-only mode.`} /> : null}
 
       <View style={styles.hero}>
         <Text style={[styles.overline, { color: theme.colors.subtext }]}>Pocket Ledger</Text>

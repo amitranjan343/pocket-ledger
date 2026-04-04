@@ -4,7 +4,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
-import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
+import { AppBanner } from "../components/AppBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { RootStackParamList } from "../navigation/AppNavigator";
 import { saveBudget } from "../store/budgetsSlice";
@@ -101,7 +101,7 @@ export const BudgetEditorScreen = ({ navigation, route }: Props) => {
   if (isReadOnly) {
     return (
       <ScreenContainer scrollable={false} includeTopInset={false}>
-        <ReadOnlyBanner label={`Viewing ${getMonthLabel(month)} in read-only mode. Budget changes are disabled for historical months.`} />
+        <AppBanner label={`Viewing ${getMonthLabel(month)} in read-only mode. Budget changes are disabled for historical months.`} />
       </ScreenContainer>
     );
   }

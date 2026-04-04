@@ -4,9 +4,9 @@ import { BarChart } from "react-native-chart-kit";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { EmptyState } from "../components/EmptyState";
-import { ReadOnlyBanner } from "../components/ReadOnlyBanner";
+import { AppBanner } from "../components/AppBanner";
 import { useAppSelector } from "../store/hooks";
-import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
+import { selectIsDummyMode, selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { formatCurrency, getMonthLabel } from "../utils/date";
 import { calculateExpenses, getCategoryBreakdown, getWeeklyTrend, calculateTotalBudgetLimit } from "../utils/finance";
@@ -20,6 +20,7 @@ export const ReportsScreen = () => {
   const budgets = useAppSelector((state) => state.budgets.items);
   const month = useAppSelector(selectSelectedMonth);
   const isReadOnly = useAppSelector(selectIsReadOnlyMode);
+  const isDummyMode = useAppSelector(selectIsDummyMode);
   const weeklyTrend = getWeeklyTrend(transactions, month, isReadOnly);
   const breakdown = getCategoryBreakdown(transactions, categories, month);
   const totalExpenses = calculateExpenses(transactions, month);
@@ -27,7 +28,8 @@ export const ReportsScreen = () => {
 
   return (
     <ScreenContainer>
-      {isReadOnly ? <ReadOnlyBanner label={`Viewing ${getMonthLabel(month)} data in read-only mode.`} /> : null}
+      {isDummyMode ? <AppBanner label="Using Dummy Data. These insights are generated from the synthetic test database." /> : null}
+      {isReadOnly ? <AppBanner label={`Viewing ${getMonthLabel(month)} data in read-only mode.`} /> : null}
 
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Reports & Insights</Text>

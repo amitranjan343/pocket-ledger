@@ -1,17 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, DevSettings, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
+import { AppBanner } from "../components/AppBanner";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addCategory } from "../store/categoriesSlice";
-import { saveSettings, selectAvailableMonths, setSelectedMonth } from "../store/settingsSlice";
+import { loadDataSourceMode, saveSettings, selectAvailableMonths, selectDataSourceMode, setSelectedMonth } from "../store/settingsSlice";
 import { ThemePreference } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { saveMonthlyExportCsv } from "../utils/csv";
 import { getCurrentMonthKey, getMonthLabel } from "../utils/date";
+import { resetDummyDatabase, switchDataSourceMode } from "../services/database";
 
 const iconOptions = [
   "restaurant-outline",
@@ -61,12 +63,16 @@ export const SettingsScreen = () => {
   const transactions = useAppSelector((state) => state.transactions.items);
   const budgets = useAppSelector((state) => state.budgets.items);
   const availableMonths = useAppSelector(selectAvailableMonths);
+  const dataSourceMode = useAppSelector(selectDataSourceMode);
+  const isDummyMode = dataSourceMode === "dummy";
   const [name, setName] = useState("");
   const [icon, setIcon] = useState(iconOptions[0]);
   const [color, setColor] = useState(colorOptions[0]);
   const [monthPickerVisible, setMonthPickerVisible] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
   const [categoryMessage, setCategoryMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
+  const [dataSourceMessage, setDataSourceMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
+  const [isSwitchingDataSource, setIsSwitchingDataSource] = useState(false);
 
   useEffect(() => {
     if (!downloadMessage) {
@@ -85,6 +91,15 @@ export const SettingsScreen = () => {
     const timeout = setTimeout(() => setCategoryMessage(null), 2800);
     return () => clearTimeout(timeout);
   }, [categoryMessage]);
+
+  useEffect(() => {
+    if (!dataSourceMessage) {
+      return;
+    }
+
+    const timeout = setTimeout(() => setDataSourceMessage(null), 3200);
+    return () => clearTimeout(timeout);
+  }, [dataSourceMessage]);
 
   const updateBiometric = async (enabled: boolean) => {
     if (enabled) {
@@ -127,7 +142,7 @@ export const SettingsScreen = () => {
 
   const exportSelectedMonthCsv = async () => {
     try {
-      const { fileUri, fileName } = await saveMonthlyExportCsv({
+      const { fileName } = await saveMonthlyExportCsv({
         month: settings.selectedMonth,
         transactions,
         budgets,
@@ -141,9 +156,76 @@ export const SettingsScreen = () => {
     }
   };
 
+  const reloadApp = () => {
+    DevSettings.reload("PocketLedger data source changed");
+  };
+
+  const executeDataSourceSwitch = async (nextMode: "real" | "dummy") => {
+    setIsSwitchingDataSource(true);
+    setDataSourceMessage(null);
+
+    try {
+      await switchDataSourceMode(nextMode);
+      await dispatch(loadDataSourceMode());
+      reloadApp();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to switch data source.";
+      setDataSourceMessage({ text: message, tone: "error" });
+      setIsSwitchingDataSource(false);
+    }
+  };
+
+  const onToggleDummyData = (value: boolean) => {
+    const nextMode = value ? "dummy" : "real";
+    if (nextMode === dataSourceMode) {
+      return;
+    }
+
+    const proceed = () => void executeDataSourceSwitch(nextMode);
+
+    if (settings.biometricEnabled) {
+      Alert.alert(
+        "Switch data source?",
+        "Switching data source will restart the app and may affect your session. Continue?",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Continue", onPress: proceed },
+        ],
+      );
+      return;
+    }
+
+    proceed();
+  };
+
+  const onResetDummyData = () => {
+    Alert.alert("Reset dummy data?", "This will rebuild the dummy database and restart the app.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Reset",
+        style: "destructive",
+        onPress: async () => {
+          setIsSwitchingDataSource(true);
+          setDataSourceMessage(null);
+
+          try {
+            await resetDummyDatabase();
+            reloadApp();
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
+            setDataSourceMessage({ text: message, tone: "error" });
+            setIsSwitchingDataSource(false);
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <View style={styles.screen}>
       <ScreenContainer>
+        {isDummyMode ? <AppBanner label="Using Dummy Data. Changes stay isolated from your real database." /> : null}
+
         <View style={styles.header}>
           <Text style={[styles.title, { color: theme.colors.text }]}>Settings</Text>
           <Text style={[styles.caption, { color: theme.colors.subtext }]}>
@@ -178,6 +260,36 @@ export const SettingsScreen = () => {
               </Text>
             ) : null}
           </View>
+        </SectionCard>
+
+        <SectionCard title="Data source" subtitle="Switch between isolated real and dummy databases">
+          <View style={styles.row}>
+            <View style={styles.rowTextWrap}>
+              <Text style={[styles.rowTitle, { color: theme.colors.text }]}>Use Dummy Data</Text>
+              <Text style={[styles.rowMeta, { color: theme.colors.subtext }]}>
+                {isDummyMode ? "Dummy database active" : "Real database active"}
+              </Text>
+            </View>
+            <Switch value={isDummyMode} onValueChange={onToggleDummyData} disabled={isSwitchingDataSource} trackColor={{ true: theme.colors.primary }} />
+          </View>
+          {isDummyMode ? (
+            <PrimaryButton
+              title={isSwitchingDataSource ? "Working..." : "Reset Dummy Data"}
+              variant="secondary"
+              onPress={() => onResetDummyData()}
+              disabled={isSwitchingDataSource}
+            />
+          ) : null}
+          {dataSourceMessage ? (
+            <Text
+              style={[
+                styles.inlineMessage,
+                { color: dataSourceMessage.tone === "error" ? theme.colors.danger : theme.colors.subtext },
+              ]}
+            >
+              {dataSourceMessage.text}
+            </Text>
+          ) : null}
         </SectionCard>
 
         <SectionCard title="Appearance" subtitle="Choose your preferred theme">
@@ -496,12 +608,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   inlineMessage: {
-    fontSize: 10,
+    fontSize: 14,
     fontWeight: "700",
     lineHeight: 20,
     textAlign: "center",
     alignSelf: "center",
-    fontStyle: "italic",
     marginTop: 4,
   },
 });
