@@ -1,16 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { DevSettings, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { AppBanner } from "../components/AppBanner";
 import { AppDialog } from "../components/AppDialog";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { addCategory } from "../store/categoriesSlice";
+import { addCategory, updateCategory } from "../store/categoriesSlice";
 import { loadDataSourceMode, saveSettings, selectAvailableMonths, selectDataSourceMode, setSelectedMonth } from "../store/settingsSlice";
-import { ThemePreference } from "../types";
+import type { Category, ThemePreference } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { saveMonthlyExportCsv } from "../utils/csv";
 import { getCurrentMonthKey, getMonthLabel } from "../utils/date";
@@ -66,9 +67,13 @@ export const SettingsScreen = () => {
   const availableMonths = useAppSelector(selectAvailableMonths);
   const dataSourceMode = useAppSelector(selectDataSourceMode);
   const isDummyMode = dataSourceMode === "dummy";
+  const defaultCategories = categories.filter((category) => category.isDefault === 1);
+  const customCategories = categories.filter((category) => category.isDefault === 0);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState(iconOptions[0]);
   const [color, setColor] = useState(colorOptions[0]);
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [isCategoryEditorVisible, setIsCategoryEditorVisible] = useState(false);
   const [monthPickerVisible, setMonthPickerVisible] = useState(false);
   const [confirmDataSourceMode, setConfirmDataSourceMode] = useState<"real" | "dummy" | null>(null);
   const [resetDummyDialogVisible, setResetDummyDialogVisible] = useState(false);
@@ -117,6 +122,41 @@ export const SettingsScreen = () => {
     await dispatch(saveSettings({ ...settings, biometricEnabled: enabled }));
   };
 
+  const resetCategoryEditor = () => {
+    setName("");
+    setIcon(iconOptions[0]);
+    setColor(colorOptions[0]);
+    setEditingCategoryId(null);
+    setIsCategoryEditorVisible(false);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setCategoryMessage(null);
+        resetCategoryEditor();
+      };
+    }, []),
+  );
+
+  const openCreateCategory = () => {
+    setCategoryMessage(null);
+    setName("");
+    setIcon(iconOptions[0]);
+    setColor(colorOptions[0]);
+    setEditingCategoryId(null);
+    setIsCategoryEditorVisible(true);
+  };
+
+  const openEditCategory = (category: Category) => {
+    setCategoryMessage(null);
+    setName(category.name);
+    setIcon(category.icon);
+    setColor(category.color);
+    setEditingCategoryId(category.id);
+    setIsCategoryEditorVisible(true);
+  };
+
   const submitCategory = async () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -124,9 +164,25 @@ export const SettingsScreen = () => {
       return;
     }
 
-    const duplicateCategory = categories.some((category) => category.name.trim().toLowerCase() === trimmedName.toLowerCase());
+    const duplicateCategory = categories.some(
+      (category) => category.id !== editingCategoryId && category.name.trim().toLowerCase() === trimmedName.toLowerCase(),
+    );
     if (duplicateCategory) {
       setCategoryMessage({ text: "Category already exists", tone: "error" });
+      return;
+    }
+
+    if (editingCategoryId !== null) {
+      await dispatch(
+        updateCategory({
+          id: editingCategoryId,
+          name: trimmedName,
+          icon,
+          color,
+        }),
+      );
+      setCategoryMessage({ text: `${trimmedName} updated`, tone: "success" });
+      resetCategoryEditor();
       return;
     }
 
@@ -138,10 +194,8 @@ export const SettingsScreen = () => {
       }),
     );
 
-    setName("");
-    setIcon(iconOptions[0]);
-    setColor(colorOptions[0]);
     setCategoryMessage({ text: `${trimmedName} added`, tone: "success" });
+    resetCategoryEditor();
   };
 
   const exportSelectedMonthCsv = async () => {
@@ -338,11 +392,34 @@ export const SettingsScreen = () => {
           </View>
         </SectionCard>
 
-        <SectionCard title="Custom categories" subtitle={`You currently have ${categories.length} categories`}>
+        <SectionCard title="Custom categories" subtitle={`You currently have ${customCategories.length} custom categories`}>
           <View style={styles.categoryList}>
-            {categories.map((category) => (
+            {defaultCategories.map((category) => (
               <View
                 key={category.id}
+                style={[
+                  styles.categoryPreview,
+                  styles.disabledCategoryPreview,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <View style={[styles.categoryPreviewIcon, { backgroundColor: theme.colors.border }]}>
+                  <Ionicons
+                    name={(category.icon as keyof typeof Ionicons.glyphMap) ?? "pricetag-outline"}
+                    size={16}
+                    color={theme.colors.surface}
+                  />
+                </View>
+                <Text style={[styles.categoryPreviewText, { color: theme.colors.subtext }]}>{category.name}</Text>
+              </View>
+            ))}
+            {customCategories.map((category) => (
+              <Pressable
+                key={category.id}
+                onPress={() => openEditCategory(category)}
                 style={[
                   styles.categoryPreview,
                   {
@@ -359,46 +436,77 @@ export const SettingsScreen = () => {
                   />
                 </View>
                 <Text style={[styles.categoryPreviewText, { color: theme.colors.text }]}>{category.name}</Text>
-              </View>
-            ))}
-          </View>
-
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="Category name"
-            placeholderTextColor={theme.colors.subtext}
-            style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
-          />
-          <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose an icon</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
-            {iconOptions.map((option) => (
-              <Pressable
-                key={option}
-                onPress={() => setIcon(option)}
-                style={[styles.iconChip, { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface }]}
-              >
-                <Ionicons name={option as keyof typeof Ionicons.glyphMap} size={18} color={icon === option ? "#FFFFFF" : theme.colors.text} />
               </Pressable>
             ))}
-          </ScrollView>
-          <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose a color</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
-            {colorOptions.map((option) => (
-              <Pressable
-                key={option}
-                onPress={() => setColor(option)}
-                style={[
-                  styles.colorChip,
-                  {
-                    backgroundColor: option,
-                    borderColor: color === option ? theme.colors.text : "transparent",
-                  },
-                ]}
+            <Pressable
+              onPress={openCreateCategory}
+              style={[
+                styles.categoryPreview,
+                styles.addCategoryChip,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <View style={[styles.categoryPreviewIcon, { backgroundColor: theme.colors.primary }]}>
+                <Ionicons name="add-outline" size={18} color="#FFFFFF" />
+              </View>
+              <Text style={[styles.categoryPreviewText, { color: theme.colors.text }]}>Add category</Text>
+            </Pressable>
+          </View>
+
+          {isCategoryEditorVisible ? (
+            <View style={styles.categoryEditor}>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="Category name"
+                placeholderTextColor={theme.colors.subtext}
+                style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
               />
-            ))}
-          </ScrollView>
-          <PrimaryButton title="Add Category" onPress={() => void submitCategory()} disabled={!name.trim()} />
+              <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose an icon</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
+                {iconOptions.map((option) => (
+                  <Pressable
+                    key={option}
+                    onPress={() => setIcon(option)}
+                    style={[styles.iconChip, { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface }]}
+                  >
+                    <Ionicons name={option as keyof typeof Ionicons.glyphMap} size={18} color={icon === option ? "#FFFFFF" : theme.colors.text} />
+                  </Pressable>
+                ))}
+              </ScrollView>
+              <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose a color</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
+                {colorOptions.map((option) => (
+                  <Pressable
+                    key={option}
+                    onPress={() => setColor(option)}
+                    style={[
+                      styles.colorChip,
+                      {
+                        backgroundColor: option,
+                        borderColor: color === option ? theme.colors.text : "transparent",
+                      },
+                    ]}
+                  />
+                ))}
+              </ScrollView>
+              <View style={styles.categoryActionRow}>
+                <View style={styles.categoryActionButton}>
+                  <PrimaryButton title="Cancel" variant="secondary" onPress={resetCategoryEditor} />
+                </View>
+                <View style={styles.categoryActionButton}>
+                  <PrimaryButton
+                    title={editingCategoryId !== null ? "Update Category" : "Add Category"}
+                    onPress={() => void submitCategory()}
+                    disabled={!name.trim()}
+                  />
+                </View>
+              </View>
+            </View>
+          ) : null}
           {categoryMessage ? (
             <Text
               style={[
@@ -564,6 +672,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 15,
   },
+  categoryEditor: {
+    gap: 12,
+  },
   categoryList: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -577,6 +688,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
+  },
+  disabledCategoryPreview: {
+    opacity: 0.72,
+  },
+  addCategoryChip: {
+    borderStyle: "dashed",
   },
   categoryPreviewIcon: {
     width: 28,
@@ -641,6 +758,13 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 999,
     borderWidth: 2,
+  },
+  categoryActionRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  categoryActionButton: {
+    flex: 1,
   },
   modalWrap: {
     flex: 1,

@@ -21,6 +21,21 @@ export const financeService = {
     } as Category;
   },
 
+  async updateCategory(category: Pick<Category, "id" | "name" | "icon" | "color">) {
+    const db = await getDatabase();
+    await db.runAsync("UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ? AND isDefault = 0", [
+      category.name,
+      category.icon,
+      category.color,
+      category.id,
+    ]);
+
+    return {
+      ...category,
+      isDefault: 0,
+    } as Category;
+  },
+
   async getTransactions(month = getCurrentMonthKey()) {
     const db = await getDatabase();
     return db.getAllAsync<Transaction>(
