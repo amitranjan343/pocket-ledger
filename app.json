@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "PocketLedger",
-    "slug": "expense-tracker-app",
+    "slug": "pocket-ledger",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -20,7 +20,11 @@
       "adaptiveIcon": {
         "backgroundColor": "#F3EBDD"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
     },
     "plugins": [
       "expo-sqlite",
