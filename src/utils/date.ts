@@ -20,6 +20,8 @@ export const formatDisplayDate = (date: string) =>
 
 export const getCurrentMonthKey = () => getMonthKey(new Date());
 
+export const isReadOnlyMonth = (selectedMonth: string) => selectedMonth !== getCurrentMonthKey();
+
 export const getLast7Dates = () => {
   const dates: string[] = [];
   const today = new Date();

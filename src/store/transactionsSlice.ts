@@ -1,9 +1,8 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { financeService } from "../services/financeService";
-import { Transaction, TransactionFilters } from "../types";
-import { getMonthKey } from "../utils/date";
-import { RootState } from "./index";
-import { selectIsReadOnlyMode } from "./settingsSlice";
+import type { Transaction, TransactionFilters } from "../types";
+import { getMonthKey, isReadOnlyMonth } from "../utils/date";
+import type { RootState } from "./index";
 
 interface TransactionsState {
   items: Transaction[];
@@ -24,12 +23,12 @@ export const saveTransaction = createAsyncThunk(
   "transactions/save",
   async (transaction: Omit<Transaction, "id"> & { id?: number }) => financeService.saveTransaction(transaction),
   {
-    condition: (_, { getState }) => !selectIsReadOnlyMode(getState() as RootState),
+    condition: (_, { getState }) => !isReadOnlyMonth((getState() as RootState).settings.selectedMonth),
   },
 );
 
 export const deleteTransaction = createAsyncThunk("transactions/delete", financeService.deleteTransaction, {
-  condition: (_, { getState }) => !selectIsReadOnlyMode(getState() as RootState),
+  condition: (_, { getState }) => !isReadOnlyMonth((getState() as RootState).settings.selectedMonth),
 });
 
 const transactionsSlice = createSlice({

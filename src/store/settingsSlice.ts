@@ -1,10 +1,9 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { financeService } from "../services/financeService";
-import { RootState } from "./index";
-import { Settings } from "../types";
-import { getCurrentMonthKey } from "../utils/date";
+import type { RootState, AppDispatch } from "./index";
+import type { Settings } from "../types";
+import { getCurrentMonthKey, isReadOnlyMonth } from "../utils/date";
 import { loadBudgets } from "./budgetsSlice";
-import { AppDispatch } from ".";
 import { loadTransactions } from "./transactionsSlice";
 import { DataSourceMode, getDataSourceMode } from "../services/database";
 
@@ -64,7 +63,7 @@ const settingsSlice = createSlice({
 export const selectThemePreference = (state: RootState) => state.settings.themePreference;
 export const selectSelectedMonth = (state: RootState) => state.settings.selectedMonth;
 export const selectAvailableMonths = (state: RootState) => state.settings.availableMonths;
-export const selectIsReadOnlyMode = (state: RootState) => state.settings.selectedMonth !== getCurrentMonthKey();
+export const selectIsReadOnlyMode = (state: RootState) => isReadOnlyMonth(state.settings.selectedMonth);
 export const selectDataSourceMode = (state: RootState) => state.settings.dataSourceMode;
 export const selectIsDummyMode = (state: RootState) => state.settings.dataSourceMode === "dummy";
 

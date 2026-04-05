@@ -1,8 +1,8 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { financeService } from "../services/financeService";
-import { Budget } from "../types";
-import { RootState } from ".";
-import { selectIsReadOnlyMode } from "./settingsSlice";
+import type { Budget } from "../types";
+import { isReadOnlyMonth } from "../utils/date";
+import type { RootState } from ".";
 
 interface BudgetsState {
   items: Budget[];
@@ -17,7 +17,7 @@ export const saveBudget = createAsyncThunk(
   "budgets/save",
   async (budget: Omit<Budget, "id"> & { id?: number }) => financeService.saveBudget(budget),
   {
-    condition: (_, { getState }) => !selectIsReadOnlyMode(getState() as RootState),
+    condition: (_, { getState }) => !isReadOnlyMonth((getState() as RootState).settings.selectedMonth),
   },
 );
 
