@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSelector, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { financeService } from "../services/financeService";
 import type { Transaction, TransactionFilters } from "../types";
 import { getMonthKey, isReadOnlyMonth } from "../utils/date";
@@ -63,13 +63,20 @@ const transactionsSlice = createSlice({
 
 export const { setFilters } = transactionsSlice.actions;
 
-export const selectFilteredTransactions = (state: RootState) =>
-  state.transactions.items.filter((transaction) => {
-    const { type, categoryIds } = state.transactions.filters;
-    const matchesType = type === "all" || transaction.type === type;
-    const matchesCategory = categoryIds.length === 0 || categoryIds.includes(transaction.categoryId);
-    const matchesMonth = getMonthKey(transaction.date) === state.settings.selectedMonth;
-    return matchesType && matchesCategory && matchesMonth;
-  });
+const selectTransactionItems = (state: RootState) => state.transactions.items;
+const selectTransactionFilters = (state: RootState) => state.transactions.filters;
+const selectTransactionsMonth = (state: RootState) => state.settings.selectedMonth;
+
+export const selectFilteredTransactions = createSelector(
+  [selectTransactionItems, selectTransactionFilters, selectTransactionsMonth],
+  (items, filters, selectedMonth) =>
+    items.filter((transaction) => {
+      const { type, categoryIds } = filters;
+      const matchesType = type === "all" || transaction.type === type;
+      const matchesCategory = categoryIds.length === 0 || categoryIds.includes(transaction.categoryId);
+      const matchesMonth = getMonthKey(transaction.date) === selectedMonth;
+      return matchesType && matchesCategory && matchesMonth;
+    }),
+);
 
 export default transactionsSlice.reducer;
