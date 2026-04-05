@@ -146,10 +146,12 @@ const seedDummyContent = async (db: SQLite.SQLiteDatabase) => {
   const categoryMap = await buildCategoryMap(db);
 
   for (const transaction of dummyTransactions(categoryMap)) {
-    await db.runAsync(
-      "INSERT INTO transactions (amount, categoryId, date, notes, type) VALUES (?, ?, ?, ?, ?)",
-      [transaction.amount, transaction.categoryId, transaction.date, transaction.notes, transaction.type],
-    );
+    if (new Date(transaction.date) <= new Date()) {         // Only insert transactions that are dated today or in the past
+      await db.runAsync(
+        "INSERT INTO transactions (amount, categoryId, date, notes, type) VALUES (?, ?, ?, ?, ?)",
+        [transaction.amount, transaction.categoryId, transaction.date, transaction.notes, transaction.type],
+      );
+    }
   }
 
   for (const budget of dummyBudgets(categoryMap)) {
