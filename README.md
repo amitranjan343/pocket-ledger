@@ -42,3 +42,19 @@ npm run start
 
 - The app seeds demo data on first launch.
 - Biometric unlock is optional and depends on device support.
+
+## TODO
+
+- Dashboard
+    - ~~Replace Income with total budget~~
+    - ~~Replace This month with this week~~
+    - ~~Add Top sending category, min spending category, max spending date, max spending amount~~
+- Setting
+    - Add remove category from highlight
+- Fix Reports & Insights
+- Transaction
+    - ~~Add total spending with date~~
+    - ~~Adjust income with spending~~
+- ~~Add demo vs non-demo version~~
+- ~~Create create budget~~
+- Rollover
