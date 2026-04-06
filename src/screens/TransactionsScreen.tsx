@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer } from "../components/ScreenContainer";
@@ -12,7 +12,7 @@ import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { selectFilteredTransactions, setFilters } from "../store/transactionsSlice";
 import { selectIsDummyMode, selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { formatDisplayDate, formatCurrency, getMonthLabel, parseTransactionDate } from "../utils/date";
+import { formatDisplayDate, formatCurrency, getMonthKey, getMonthLabel, parseTransactionDate } from "../utils/date";
 import { CompositeScreenProps } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { TransactionType } from "../types";
@@ -26,6 +26,7 @@ export const TransactionsScreen = ({ navigation }: Props) => {
   const dispatch = useAppDispatch();
   const { theme } = useAppTheme();
   const transactions = useAppSelector(selectFilteredTransactions);
+  const allTransactions = useAppSelector((state) => state.transactions.items);
   const categories = useAppSelector((state) => state.categories.items);
   const filters = useAppSelector((state) => state.transactions.filters);
   const month = useAppSelector(selectSelectedMonth);
@@ -35,6 +36,28 @@ export const TransactionsScreen = ({ navigation }: Props) => {
   const groupedTransactions = useMemo(() => groupTransactionsByDate(transactions), [transactions]);
   const selectedTypes = getSelectedTypes(filters.type);
   const selectedCategoryIds = filters.categoryIds;
+  const availableFilterCategories = useMemo(() => {
+    const categoryIds = new Set(
+      allTransactions
+        .filter((transaction) => getSelectedTypes(filters.type).includes(transaction.type) && getMonthKey(transaction.date) === month)
+        .map((transaction) => transaction.categoryId),
+    );
+
+    return categories.filter((category) => categoryIds.has(category.id));
+  }, [allTransactions, categories, filters.type, month]);
+
+  useEffect(() => {
+    if (selectedCategoryIds.length === 0) {
+      return;
+    }
+
+    const availableCategoryIds = new Set(availableFilterCategories.map((category) => category.id));
+    const nextCategoryIds = selectedCategoryIds.filter((categoryId) => availableCategoryIds.has(categoryId));
+
+    if (nextCategoryIds.length !== selectedCategoryIds.length) {
+      dispatch(setFilters({ categoryIds: nextCategoryIds }));
+    }
+  }, [availableFilterCategories, dispatch, selectedCategoryIds]);
 
   return (
     <>
@@ -112,55 +135,67 @@ export const TransactionsScreen = ({ navigation }: Props) => {
             <View style={styles.drawerHandleWrap}>
               <View style={[styles.drawerHandle, { backgroundColor: theme.colors.border }]} />
             </View>
-            <View style={styles.drawerHeader}>
-              <Text style={[styles.drawerTitle, { color: theme.colors.text }]}>Filters</Text>
-              <Pressable onPress={() => setDrawerVisible(false)}>
-                <Ionicons name="close-outline" size={24} color={theme.colors.text} />
-              </Pressable>
-            </View>
-            <Text style={[styles.drawerSectionTitle, { color: theme.colors.subtext }]}>Transaction Type</Text>
-            <Text style={[styles.drawerCaption, { color: theme.colors.subtext }]}>
-              Choose which transaction types should appear in the list.
-            </Text>
+            <ScrollView
+              style={styles.drawerScroll}
+              contentContainerStyle={styles.drawerScrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.drawerHeader}>
+                <Text style={[styles.drawerTitle, { color: theme.colors.text }]}>Filters</Text>
+                <Pressable onPress={() => setDrawerVisible(false)}>
+                  <Ionicons name="close-outline" size={24} color={theme.colors.text} />
+                </Pressable>
+              </View>
+              <Text style={[styles.drawerSectionTitle, { color: theme.colors.subtext }]}>Transaction Type</Text>
+              <Text style={[styles.drawerCaption, { color: theme.colors.subtext }]}>
+                Choose which transaction types should appear in the list.
+              </Text>
 
-            {(["expense", "income"] as TransactionType[]).map((type) => {
-              const checked = selectedTypes.includes(type);
-              return (
-                <CheckboxRow
-                  key={type}
-                  label={type === "expense" ? "Expense" : "Income"}
-                  checked={checked}
-                  onPress={() => dispatch(setFilters({ type: toggleTypeFilter(selectedTypes, type) }))}
-                />
-              );
-            })}
+              {(["expense", "income"] as TransactionType[]).map((type) => {
+                const checked = selectedTypes.includes(type);
+                return (
+                  <CheckboxRow
+                    key={type}
+                    label={type === "expense" ? "Expense" : "Income"}
+                    checked={checked}
+                    onPress={() => dispatch(setFilters({ type: toggleTypeFilter(selectedTypes, type) }))}
+                  />
+                );
+              })}
 
-            <Text style={[styles.drawerSectionTitle, { color: theme.colors.subtext }]}>Categories</Text>
-            <Text style={[styles.drawerCaption, { color: theme.colors.subtext }]}>
-              Check the categories you want to include.
-            </Text>
+              <Text style={[styles.drawerSectionTitle, { color: theme.colors.subtext }]}>Categories</Text>
+              <Text style={[styles.drawerCaption, { color: theme.colors.subtext }]}>
+                Check the categories you want to include.
+              </Text>
 
-            {categories.map((category) => {
-              const checked = selectedCategoryIds.length === 0 || selectedCategoryIds.includes(category.id);
-              return (
-                <CheckboxRow
-                  key={category.id}
-                  label={category.name}
-                  checked={checked}
-                  onPress={() =>
-                    dispatch(
-                      setFilters({
-                        categoryIds: toggleCategoryFilter(
-                          selectedCategoryIds,
-                          category.id,
-                          categories.map((item) => item.id),
-                        ),
-                      }),
-                    )
-                  }
-                />
-              );
-            })}
+              {availableFilterCategories.length > 0 ? (
+                availableFilterCategories.map((category) => {
+                  const checked = selectedCategoryIds.length === 0 || selectedCategoryIds.includes(category.id);
+                  return (
+                    <CheckboxRow
+                      key={category.id}
+                      label={category.name}
+                      checked={checked}
+                      onPress={() =>
+                        dispatch(
+                          setFilters({
+                            categoryIds: toggleCategoryFilter(
+                              selectedCategoryIds,
+                              category.id,
+                              availableFilterCategories.map((item) => item.id),
+                            ),
+                          }),
+                        )
+                      }
+                    />
+                  );
+                })
+              ) : (
+                <Text style={[styles.emptyFilterState, { color: theme.colors.subtext }]}>
+                  No categories have transactions for this month and type selection.
+                </Text>
+              )}
+            </ScrollView>
 
             <View style={styles.drawerActions}>
               <FilterPill
@@ -385,6 +420,13 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 28,
     gap: 14,
+    maxHeight: "85%",
+  },
+  drawerScroll: {
+    flexGrow: 0,
+  },
+  drawerScrollContent: {
+    gap: 14,
   },
   drawerHandleWrap: {
     alignItems: "center",
@@ -413,6 +455,11 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.8,
     marginTop: 4,
+  },
+  emptyFilterState: {
+    fontSize: 14,
+    lineHeight: 20,
+    paddingVertical: 8,
   },
   checkboxRow: {
     flexDirection: "row",
