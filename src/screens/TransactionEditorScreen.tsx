@@ -8,7 +8,7 @@ import { RootStackParamList } from "../navigation/AppNavigator";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { deleteTransaction, saveTransaction } from "../store/transactionsSlice";
-import { getMonthLabel } from "../utils/date";
+import { formatDateInputValue, getMonthLabel } from "../utils/date";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TransactionEditor">;
 
@@ -49,7 +49,7 @@ export const TransactionEditorScreen = ({ navigation, route }: Props) => {
               id: values.id,
               amount: Number(values.amount),
               categoryId: values.categoryId as number,
-              date: new Date(values.date).toISOString(),
+              date: formatDateInputValue(values.date),
               notes: values.notes.trim(),
               type: values.type,
             }),

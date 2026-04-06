@@ -1,5 +1,5 @@
 import { Budget, Category, Transaction } from "../types";
-import { getCurrentMonthKey, getLast7Dates, getMonthKey } from "./date";
+import { formatDateInputValue, getCurrentMonthKey, getLast7Dates, getMonthKey, parseTransactionDate } from "./date";
 
 const getMonthlyTransactions = (transactions: Transaction[], month: string) =>
   transactions.filter((transaction) => getMonthKey(transaction.date) === month);
@@ -30,7 +30,7 @@ export const calculateExpenses = (transactions: Transaction[], month = getCurren
   }, 0);
   const currentWeekExpenses = monthlyExpenses
     .filter((transaction) => {
-      const transactionDate = new Date(transaction.date);
+      const transactionDate = parseTransactionDate(transaction.date);
       return transactionDate >= startOfWindow && transactionDate <= endOfWindow;
     })
     .reduce((sum, transaction) => {
@@ -84,7 +84,10 @@ export const getDashboardHighlights = (
 ) => {
   const breakdown = getCategoryBreakdown(transactions, categories, month);
   const highestExpenseTransaction = getMonthlyExpenseTransactions(transactions, month)
-    .sort((left, right) => right.amount - left.amount || new Date(right.date).getTime() - new Date(left.date).getTime())[0];
+    .sort(
+      (left, right) =>
+        right.amount - left.amount || parseTransactionDate(right.date).getTime() - parseTransactionDate(left.date).getTime(),
+    )[0];
 
   return {
     topSpendingCategory: breakdown[0]?.name ?? "None yet",
@@ -102,7 +105,7 @@ export const getWeeklyTrend = (transactions: Transaction[], month = getCurrentMo
         monthEnd.setMonth(monthEnd.getMonth() + 1, 0);
         monthEnd.setHours(0, 0, 0, 0);
         monthEnd.setDate(monthEnd.getDate() - (6 - index));
-        return monthEnd.toISOString();
+        return formatDateInputValue(monthEnd);
       });
 
   return last7Dates.map((dateString) => {
@@ -112,7 +115,7 @@ export const getWeeklyTrend = (transactions: Transaction[], month = getCurrentMo
       .reduce((sum, transaction) => sum + transaction.amount, 0);
 
     return {
-      label: new Date(dateString).toLocaleDateString("en-IN", isPreviousMonth ? { month: "2-digit", day: "numeric" }: {weekday: "short"}),
+      label: parseTransactionDate(dateString).toLocaleDateString("en-IN", isPreviousMonth ? { month: "2-digit", day: "numeric" } : { weekday: "short" }),
       total,
     };
   });

@@ -4,6 +4,7 @@ import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from "r
 import { Ionicons } from "@expo/vector-icons";
 import { Category, TransactionFormValues, TransactionType } from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
+import { formatDateInputValue, parseTransactionDate } from "../utils/date";
 import { PrimaryButton } from "./PrimaryButton";
 
 const today = new Date()
@@ -25,7 +26,7 @@ export const TransactionForm = ({
     id: initialValues?.id,
     amount: initialValues?.amount ?? "",
     categoryId: initialValues?.categoryId ?? categories[0]?.id ?? null,
-    date: initialValues?.date?.slice(0, 10) ?? today.toISOString().slice(0, 10),
+    date: initialValues?.date ? formatDateInputValue(initialValues.date) : formatDateInputValue(today),
     notes: initialValues?.notes ?? "",
     type: initialValues?.type ?? "expense",
   });
@@ -57,7 +58,7 @@ export const TransactionForm = ({
       return;
     }
 
-    const nextDate = selectedDate.toISOString().slice(0, 10);
+    const nextDate = formatDateInputValue(selectedDate);
     setValues((current) => ({ ...current, date: nextDate }));
   };
 
@@ -117,7 +118,7 @@ export const TransactionForm = ({
         </Pressable>
         {showDatePicker ? (
           <DateTimePicker
-            value={new Date(`${values.date}T00:00:00`)}
+            value={parseTransactionDate(values.date)}
             mode="date"
             display={Platform.OS === "ios" ? "spinner" : "default"}
             maximumDate={new Date()}

@@ -12,7 +12,7 @@ import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { selectFilteredTransactions, setFilters } from "../store/transactionsSlice";
 import { selectIsDummyMode, selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
-import { formatDisplayDate, formatCurrency, getMonthLabel } from "../utils/date";
+import { formatDisplayDate, formatCurrency, getMonthLabel, parseTransactionDate } from "../utils/date";
 import { CompositeScreenProps } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { TransactionType } from "../types";
@@ -229,7 +229,7 @@ const groupTransactionsByDate = (transactions: ReturnType<typeof selectFilteredT
 };
 
 const getDateGroupTitle = (date: string) => {
-  const source = new Date(date);
+  const source = parseTransactionDate(date);
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
