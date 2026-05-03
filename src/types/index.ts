@@ -46,3 +46,15 @@ export interface TransactionFormValues {
   notes: string;
   type: TransactionType;
 }
+
+export interface TransactionEntryFormValues {
+  amount: string;
+  categoryId: number | null;
+  date: string;
+  notes: string;
+}
+
+export interface TransactionBatchFormValues {
+  type: TransactionType;
+  entries: TransactionEntryFormValues[];
+}

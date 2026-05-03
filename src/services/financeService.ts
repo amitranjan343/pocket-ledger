@@ -66,6 +66,17 @@ export const financeService = {
     } as Transaction;
   },
 
+  async saveTransactions(transactions: Omit<Transaction, "id">[]) {
+    const savedTransactions: Transaction[] = [];
+
+    for (const transaction of transactions) {
+      const savedTransaction = await this.saveTransaction(transaction);
+      savedTransactions.push(savedTransaction);
+    }
+
+    return savedTransactions;
+  },
+
   async deleteTransaction(id: number) {
     const db = await getDatabase();
     await db.runAsync("DELETE FROM transactions WHERE id = ?", [id]);

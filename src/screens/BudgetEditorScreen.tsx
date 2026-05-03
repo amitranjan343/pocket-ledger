@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { AppBanner } from "../components/AppBanner";
@@ -34,6 +35,7 @@ const createEmptyRow = (): BudgetDraft => ({
 export const BudgetEditorScreen = ({ navigation, route }: Props) => {
   const dispatch = useAppDispatch();
   const { theme } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const month = useAppSelector(selectSelectedMonth);
   const isReadOnly = useAppSelector(selectIsReadOnlyMode);
   const categories = useAppSelector((state) => state.categories.items);
@@ -158,71 +160,84 @@ export const BudgetEditorScreen = ({ navigation, route }: Props) => {
 
   return (
     <>
-      <ScreenContainer scrollable={false} includeTopInset={false}>
-        <View style={styles.screen}>
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.header}>
-              <Text style={[styles.caption, { color: theme.colors.subtext }]}>
-                {isModifyMode
-                  ? `Update the category limits for ${getMonthLabel(month)}.`
-                  : `Plan ${getMonthLabel(month)} by assigning category-wise limits.`}
-              </Text>
-            </View>
-
-            {rows.length === 0 ? (
-              <EmptyState title="No budget rows yet" description="Tap Add Category to start creating this month's budget." />
-            ) : (
-              rows.map((row, index) => (
-                <BudgetEntryRow
-                  key={`${row.id ?? "new"}-${index}`}
-                  row={row}
-                  rowIndex={index}
-                  categories={categories}
-                  selectedCategoryIds={selectedCategoryIds}
-                  isModifyMode={isModifyMode}
-                  error={rowErrors[index]}
-                  onOpenPicker={() => setPickerRowIndex(index)}
-                  onAmountChange={(amount) => updateRow(index, { amount })}
-                  onNotesChange={(notes) => updateRow(index, { notes })}
-                  onRemove={() => removeRow(index)}
-                />
-              ))
-            )}
-
-            {canAddCategory ? (
-              <View style={styles.addCategoryRow}>
-                <Pressable
-                  onPress={() => setRows((current) => [...current, createEmptyRow()])}
-                  style={[
-                    styles.outlineButton,
-                    {
-                      borderColor: theme.colors.border,
-                      backgroundColor: theme.colors.background,
-                    },
-                  ]}
-                >
-                  <Ionicons name="add-outline" size={16} color={theme.colors.text} />
-                  <Text style={[styles.outlineButtonText, { color: theme.colors.text }]}>Add Category</Text>
-                </Pressable>
+      <ScreenContainer scrollable={false} includeTopInset={false} includeBottomInset>
+        <KeyboardAvoidingView
+          style={styles.screen}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 24 : 0}
+          enabled={Platform.OS === "ios"}
+        >
+          <View style={styles.screen}>
+            <ScrollView
+              style={styles.scrollArea}
+              contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + insets.bottom }]}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+            >
+              <View style={styles.header}>
+                <Text style={[styles.caption, { color: theme.colors.subtext }]}>
+                  {isModifyMode
+                    ? `Update the category limits for ${getMonthLabel(month)}.`
+                    : `Plan ${getMonthLabel(month)} by assigning category-wise limits.`}
+                </Text>
               </View>
-            ) : null}
-            
-          </ScrollView>
 
-          <View style={[styles.footerCard, { backgroundColor: theme.colors.mutedSurface }]}>
-            <Text style={[styles.footerLabel, { color: theme.colors.subtext }]}>Aggregate Total Budget Amount</Text>
-            <Text style={[styles.footerValue, { color: theme.colors.text }]}>{formatCurrency(totalAmount)}</Text>
-            <View style={styles.footerActions}>
-              <PrimaryButton title="Cancel" variant="secondary" onPress={() => navigation.goBack()} />
-              <PrimaryButton title={isModifyMode ? "Modify Budget" : "Save Budget"} onPress={() => void handleSave()} disabled={!isFormValid} />
+              {rows.length === 0 ? (
+                <EmptyState title="No budget rows yet" description="Tap Add Category to start creating this month's budget." />
+              ) : (
+                rows.map((row, index) => (
+                  <BudgetEntryRow
+                    key={`${row.id ?? "new"}-${index}`}
+                    row={row}
+                    rowIndex={index}
+                    categories={categories}
+                    selectedCategoryIds={selectedCategoryIds}
+                    isModifyMode={isModifyMode}
+                    error={rowErrors[index]}
+                    onOpenPicker={() => setPickerRowIndex(index)}
+                    onAmountChange={(amount) => updateRow(index, { amount })}
+                    onNotesChange={(notes) => updateRow(index, { notes })}
+                    onRemove={() => removeRow(index)}
+                  />
+                ))
+              )}
+
+              {canAddCategory ? (
+                <View style={styles.addCategoryRow}>
+                  <Pressable
+                    onPress={() => setRows((current) => [...current, createEmptyRow()])}
+                    style={[
+                      styles.outlineButton,
+                      {
+                        borderColor: theme.colors.border,
+                        backgroundColor: theme.colors.background,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="add-outline" size={16} color={theme.colors.text} />
+                    <Text style={[styles.outlineButtonText, { color: theme.colors.text }]}>Add Category</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </ScrollView>
+            <View
+              style={[
+                styles.footerCard,
+                {
+                  backgroundColor: theme.colors.mutedSurface,
+                },
+              ]}
+            >
+              <Text style={[styles.footerLabel, { color: theme.colors.subtext }]}>Aggregate Total Budget Amount</Text>
+              <Text style={[styles.footerValue, { color: theme.colors.text }]}>{formatCurrency(totalAmount)}</Text>
+              <View style={styles.footerActions}>
+                <PrimaryButton title="Cancel" variant="secondary" onPress={() => navigation.goBack()} />
+                <PrimaryButton title={isModifyMode ? "Modify Budget" : "Save Budget"} onPress={() => void handleSave()} disabled={!isFormValid} />
+              </View>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </ScreenContainer>
 
       <CategoryPickerModal
@@ -566,9 +581,8 @@ const styles = StyleSheet.create({
   footerCard: {
     borderRadius: 22,
     padding: 18,
-    gap: 10,
+    gap: 8,
     marginTop: 8,
-    marginBottom: 20,
   },
   footerLabel: {
     fontSize: 13,

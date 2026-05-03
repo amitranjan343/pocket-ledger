@@ -27,6 +27,14 @@ export const saveTransaction = createAsyncThunk(
   },
 );
 
+export const saveTransactions = createAsyncThunk(
+  "transactions/saveMany",
+  async (transactions: Omit<Transaction, "id">[]) => financeService.saveTransactions(transactions),
+  {
+    condition: (_, { getState }) => !isReadOnlyMonth((getState() as RootState).settings.selectedMonth),
+  },
+);
+
 export const deleteTransaction = createAsyncThunk("transactions/delete", financeService.deleteTransaction, {
   condition: (_, { getState }) => !isReadOnlyMonth((getState() as RootState).settings.selectedMonth),
 });
@@ -52,6 +60,17 @@ const transactionsSlice = createSlice({
         state.items[index] = action.payload;
       } else {
         state.items.unshift(action.payload);
+      }
+      state.items.sort((left, right) => right.date.localeCompare(left.date));
+    });
+    builder.addCase(saveTransactions.fulfilled, (state, action) => {
+      for (const transaction of action.payload) {
+        const index = state.items.findIndex((item) => item.id === transaction.id);
+        if (index >= 0) {
+          state.items[index] = transaction;
+        } else {
+          state.items.unshift(transaction);
+        }
       }
       state.items.sort((left, right) => right.date.localeCompare(left.date));
     });
