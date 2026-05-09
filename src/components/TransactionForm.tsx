@@ -1,23 +1,23 @@
-import React, { useMemo, useState } from "react";
+import React, { memo, useCallback, useMemo, useState } from "react";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Category, Transaction, TransactionBatchFormValues, TransactionEntryFormValues, TransactionFormValues, TransactionType } from "../types";
+import {
+  Category,
+  Transaction,
+  TransactionBatchFormValues,
+  TransactionEntryFormValues,
+  TransactionFormValues,
+  TransactionType,
+} from "../types";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { formatDateInputValue, parseTransactionDate } from "../utils/date";
+import { buildLearnedCategoryKeywords, suggestCategoryIdFromNotes } from "../utils/transactionCategorySuggestions";
 import { PrimaryButton } from "./PrimaryButton";
+import { CategorySelector } from "./transaction-form/CategorySelector";
+import { StagedTransactionList } from "./transaction-form/StagedTransactionList";
 
 const today = new Date();
-const DEFAULT_CATEGORY_ICON: keyof typeof Ionicons.glyphMap = "pricetag-outline";
-
-const categoryKeywordMap: Record<string, string[]> = {
-  food: ["food", "meal", "breakfast", "lunch", "dinner", "snack", "snacks", "grocery", "groceries", "cafe", "coffee", "restaurant", "bakery"],
-  travel: ["travel", "trip", "taxi", "cab", "uber", "ola", "metro", "bus", "train", "flight", "ticket", "parking", "fuel", "petrol"],
-  bills: ["bill", "bills", "rent", "electricity", "water", "gas", "internet", "wifi", "phone", "recharge", "subscription", "insurance", "utility"],
-  shopping: ["shopping", "shop", "clothes", "clothing", "shoe", "shoes", "book", "books", "furniture", "electronics", "gifts", "gift", "appliance"],
-  health: ["health", "medical", "medicine", "medicines", "pharmacy", "doctor", "clinic", "hospital", "dental", "dentist", "therapy", "vitamin", "vitamins", "gym"],
-  misc: ["misc", "miscellaneous", "other", "general", "entertainment", "party", "hobby", "donation"],
-};
 
 type TransactionFormProps =
   | {
@@ -56,112 +56,6 @@ const getEntryError = (entry: TransactionEntryFormValues) => {
   return null;
 };
 
-const normalizeText = (value: string) => value.trim().toLowerCase();
-
-const stopWords = new Set([
-  "a",
-  "an",
-  "and",
-  "at",
-  "for",
-  "from",
-  "in",
-  "of",
-  "on",
-  "the",
-  "to",
-  "with",
-  "by",
-  "my",
-  "our",
-  "your",
-  "is",
-  "was",
-]);
-
-const getKeywordsFromText = (value: string) =>
-  normalizeText(value)
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 2 && !stopWords.has(token));
-
-const getLearnedCategoryKeywords = (transactions: Transaction[]) => {
-  const keywordsByCategory = new Map<number, string[]>();
-
-  for (const transaction of transactions) {
-    const noteKeywords = getKeywordsFromText(transaction.notes);
-    if (noteKeywords.length === 0) {
-      continue;
-    }
-
-    const currentKeywords = keywordsByCategory.get(transaction.categoryId) ?? [];
-    keywordsByCategory.set(transaction.categoryId, [...currentKeywords, ...noteKeywords]);
-  }
-
-  const rankedKeywords = new Map<number, string[]>();
-
-  for (const [categoryId, keywords] of keywordsByCategory.entries()) {
-    const counts = keywords.reduce<Record<string, number>>((accumulator, keyword) => {
-      accumulator[keyword] = (accumulator[keyword] ?? 0) + 1;
-      return accumulator;
-    }, {});
-
-    rankedKeywords.set(
-      categoryId,
-      Object.entries(counts)
-        .sort((left, right) => right[1] - left[1])
-        .slice(0, 8)
-        .map(([keyword]) => keyword),
-    );
-  }
-
-  return rankedKeywords;
-};
-
-const getSuggestedCategoryId = (
-  notes: string,
-  categories: Category[],
-  learnedKeywordsByCategory: Map<number, string[]>,
-) => {
-  const normalizedNotes = normalizeText(notes);
-  if (!normalizedNotes) {
-    return null;
-  }
-
-  const tokens = getKeywordsFromText(normalizedNotes);
-  if (tokens.length === 0) {
-    return null;
-  }
-
-  let bestMatch: { id: number; score: number } | null = null;
-
-  for (const category of categories) {
-    const normalizedName = normalizeText(category.name);
-    const nameTokens = getKeywordsFromText(normalizedName);
-    const configuredKeywords = categoryKeywordMap[normalizedName] ?? [];
-    const learnedKeywords = learnedKeywordsByCategory.get(category.id) ?? [];
-    const keywords = new Set([...nameTokens, ...configuredKeywords, ...learnedKeywords]);
-    let score = 0;
-
-    for (const keyword of keywords) {
-      if (tokens.includes(keyword)) {
-        score += learnedKeywords.includes(keyword) ? 3 : 2;
-      } else if (normalizedNotes.includes(keyword)) {
-        score += 1;
-      }
-    }
-
-    if (score === 0) {
-      continue;
-    }
-
-    if (!bestMatch || score > bestMatch.score) {
-      bestMatch = { id: category.id, score };
-    }
-  }
-
-  return bestMatch && bestMatch.score >= 2 ? bestMatch.id : null;
-};
-
 export const TransactionForm = (props: TransactionFormProps) => {
   const { categories, transactions } = props;
   const { theme } = useAppTheme();
@@ -183,56 +77,76 @@ export const TransactionForm = (props: TransactionFormProps) => {
   const [draftEntry, setDraftEntry] = useState<TransactionEntryFormValues>(createEntry(defaultCategoryId));
   const [isSingleCategoryManual, setIsSingleCategoryManual] = useState(Boolean(props.initialValues?.id));
   const [isDraftCategoryManual, setIsDraftCategoryManual] = useState(false);
-  const learnedKeywordsByCategory = useMemo(() => getLearnedCategoryKeywords(transactions), [transactions]);
 
-  const draftError = useMemo(() => {
-    if (isEditMode) {
-      return getEntryError(singleValues);
-    }
+  const learnedKeywordsByCategory = useMemo(() => buildLearnedCategoryKeywords(transactions), [transactions]);
+  const categoryById = useMemo(
+    () => Object.fromEntries(categories.map((category) => [category.id, category])) as Record<number, Category>,
+    [categories],
+  );
+  const draftError = useMemo(
+    () => (isEditMode ? getEntryError(singleValues) : getEntryError(draftEntry)),
+    [draftEntry, isEditMode, singleValues],
+  );
+  const currentType = isEditMode ? singleValues.type : batchValues.type;
+  const currentDateValue = isEditMode ? singleValues.date : draftEntry.date;
 
-    return getEntryError(draftEntry);
-  }, [draftEntry, isEditMode, singleValues]);
+  const applyCategorySuggestion = useCallback(
+    (
+      nextEntry: TransactionEntryFormValues | TransactionFormValues,
+      notes: string,
+      isCategoryManual: boolean,
+    ) => {
+      if (isCategoryManual) {
+        return nextEntry;
+      }
 
-  const handleTypeChange = (type: TransactionType) => {
+      const suggestedCategoryId = suggestCategoryIdFromNotes(notes, categories, learnedKeywordsByCategory);
+      if (!suggestedCategoryId) {
+        return nextEntry;
+      }
+
+      return {
+        ...nextEntry,
+        categoryId: suggestedCategoryId,
+      };
+    },
+    [categories, learnedKeywordsByCategory],
+  );
+
+  const handleTypeChange = useCallback((type: TransactionType) => {
     if (isEditMode) {
       setSingleValues((current) => ({ ...current, type }));
       return;
     }
 
     setBatchValues((current) => ({ ...current, type }));
-  };
+  }, [isEditMode]);
 
-  const updateDraftEntry = (field: keyof TransactionEntryFormValues, value: string | number | null) => {
-    setDraftEntry((current) => {
-      const nextEntry = { ...current, [field]: value };
+  const updateDraftEntry = useCallback(
+    (field: keyof TransactionEntryFormValues, value: string | number | null) => {
+      setDraftEntry((current) => {
+        const nextEntry = { ...current, [field]: value };
+        return field === "notes"
+          ? applyCategorySuggestion(nextEntry, String(value), isDraftCategoryManual)
+          : nextEntry;
+      });
+    },
+    [applyCategorySuggestion, isDraftCategoryManual],
+  );
 
-      if (field === "notes" && !isDraftCategoryManual) {
-        const suggestedCategoryId = getSuggestedCategoryId(String(value), categories, learnedKeywordsByCategory);
-        if (suggestedCategoryId) {
-          nextEntry.categoryId = suggestedCategoryId;
-        }
-      }
+  const updateSingleEntry = useCallback(
+    (field: keyof TransactionFormValues, value: string | number | null) => {
+      setSingleValues((current) => {
+        const nextEntry = { ...current, [field]: value };
+        return field === "notes"
+          ? (applyCategorySuggestion(nextEntry, String(value), isSingleCategoryManual) as TransactionFormValues)
+          : nextEntry;
+      });
+    },
+    [applyCategorySuggestion, isSingleCategoryManual],
+  );
 
-      return nextEntry;
-    });
-  };
-
-  const updateSingleEntry = (field: keyof TransactionFormValues, value: string | number | null) => {
-    setSingleValues((current) => {
-      const nextEntry = { ...current, [field]: value };
-
-      if (field === "notes" && !isSingleCategoryManual) {
-        const suggestedCategoryId = getSuggestedCategoryId(String(value), categories, learnedKeywordsByCategory);
-        if (suggestedCategoryId) {
-          nextEntry.categoryId = suggestedCategoryId;
-        }
-      }
-
-      return nextEntry;
-    });
-  };
-
-  const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+  const handleDateChange = useCallback((event: DateTimePickerEvent, selectedDate?: Date) => {
     if (Platform.OS !== "ios") {
       setShowDatePicker(false);
     }
@@ -248,9 +162,19 @@ export const TransactionForm = (props: TransactionFormProps) => {
     }
 
     setDraftEntry((current) => ({ ...current, date: nextDate }));
-  };
+  }, [isEditMode]);
 
-  const addDraftEntry = () => {
+  const handleSelectSingleCategory = useCallback((categoryId: number) => {
+    setIsSingleCategoryManual(true);
+    setSingleValues((current) => ({ ...current, categoryId }));
+  }, []);
+
+  const handleSelectDraftCategory = useCallback((categoryId: number) => {
+    setIsDraftCategoryManual(true);
+    setDraftEntry((current) => ({ ...current, categoryId }));
+  }, []);
+
+  const addDraftEntry = useCallback(() => {
     if (draftError) {
       Alert.alert("Check form", draftError);
       return;
@@ -267,9 +191,16 @@ export const TransactionForm = (props: TransactionFormProps) => {
       date: current.date,
       notes: "",
     }));
-  };
+  }, [defaultCategoryId, draftEntry, draftError]);
 
-  const submit = async () => {
+  const handleRemoveStagedEntry = useCallback((index: number) => {
+    setBatchValues((current) => ({
+      ...current,
+      entries: current.entries.filter((_, entryIndex) => entryIndex !== index),
+    }));
+  }, []);
+
+  const submit = useCallback(async () => {
     if (isEditMode && draftError) {
       Alert.alert("Check form", draftError);
       return;
@@ -286,10 +217,9 @@ export const TransactionForm = (props: TransactionFormProps) => {
     }
 
     await props.onSubmitCreate(batchValues);
-  };
+  }, [batchValues, draftError, isEditMode, props, singleValues]);
 
-  const currentType = isEditMode ? singleValues.type : batchValues.type;
-  const currentDateValue = isEditMode ? singleValues.date : draftEntry.date;
+  const openDatePicker = useCallback(() => setShowDatePicker(true), []);
 
   return (
     <View style={styles.container}>
@@ -321,11 +251,8 @@ export const TransactionForm = (props: TransactionFormProps) => {
           entry={singleValues}
           themeTextColor={theme.colors.text}
           onChange={updateSingleEntry}
-          onCategoryPress={(categoryId) => {
-            setIsSingleCategoryManual(true);
-            setSingleValues((current) => ({ ...current, categoryId }));
-          }}
-          onPressDate={() => setShowDatePicker(true)}
+          onCategoryPress={handleSelectSingleCategory}
+          onPressDate={openDatePicker}
         />
       ) : (
         <>
@@ -343,69 +270,17 @@ export const TransactionForm = (props: TransactionFormProps) => {
             entry={draftEntry}
             themeTextColor={theme.colors.text}
             onChange={updateDraftEntry}
-            onCategoryPress={(categoryId) => {
-              setIsDraftCategoryManual(true);
-              setDraftEntry((current) => ({ ...current, categoryId }));
-            }}
-            onPressDate={() => setShowDatePicker(true)}
+            onCategoryPress={handleSelectDraftCategory}
+            onPressDate={openDatePicker}
           />
 
-          <PrimaryButton title="Add" variant="secondary" onPress={() => addDraftEntry()} />
+          <PrimaryButton title="Add" variant="secondary" onPress={addDraftEntry} />
 
-          {batchValues.entries.length > 0 ? (
-            <View style={styles.stagedWrap}>
-              <Text style={[styles.stagedTitle, { color: theme.colors.text }]}>
-                Staged transactions ({batchValues.entries.length})
-              </Text>
-              <View style={styles.stagedList}>
-                {batchValues.entries.map((entry, index) => {
-                  const category = categories.find((item) => item.id === entry.categoryId);
-                  return (
-                    <View
-                      key={`transaction-entry-${index}`}
-                      style={[
-                        styles.stagedChip,
-                        {
-                          backgroundColor: theme.colors.surface,
-                          borderColor: theme.colors.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.stagedChipAccentWrap}>
-                        <View
-                          style={[
-                            styles.stagedChipAccent,
-                            { backgroundColor: category?.color ?? theme.colors.primary },
-                          ]}
-                        />
-                      </View>
-                      <View style={styles.stagedChipContent}>
-                        <Text style={[styles.stagedChipLine, { color: theme.colors.text }]}>
-                          {entry.date}  |  {category?.name ?? "Category"}  |  Rs. {entry.amount}
-                        </Text>
-                        {entry.notes ? (
-                          <Text numberOfLines={1} style={[styles.stagedChipNotes, { color: theme.colors.subtext }]}>
-                            {entry.notes}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <Pressable
-                        onPress={() =>
-                          setBatchValues((current) => ({
-                            ...current,
-                            entries: current.entries.filter((_, entryIndex) => entryIndex !== index),
-                          }))
-                        }
-                        style={styles.stagedChipRemove}
-                      >
-                        <Ionicons name="close-circle" size={20} color={theme.colors.danger} />
-                      </Pressable>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
+          <StagedTransactionList
+            entries={batchValues.entries}
+            categoryById={categoryById}
+            onRemoveEntry={handleRemoveStagedEntry}
+          />
         </>
       )}
 
@@ -432,108 +307,93 @@ export const TransactionForm = (props: TransactionFormProps) => {
   );
 };
 
-const TransactionEntryCard = ({
-  categories,
-  entry,
-  themeTextColor,
-  onChange,
-  onCategoryPress,
-  onPressDate,
-}: {
-  categories: Category[];
-  entry: TransactionEntryFormValues;
-  themeTextColor: string;
-  onChange: (field: keyof TransactionEntryFormValues, value: string | number | null) => void;
-  onCategoryPress: (categoryId: number) => void;
-  onPressDate: () => void;
-}) => {
-  const { theme } = useAppTheme();
+const TransactionEntryCard = memo(
+  ({
+    categories,
+    entry,
+    themeTextColor,
+    onChange,
+    onCategoryPress,
+    onPressDate,
+  }: {
+    categories: Category[];
+    entry: TransactionEntryFormValues;
+    themeTextColor: string;
+    onChange: (field: keyof TransactionEntryFormValues, value: string | number | null) => void;
+    onCategoryPress: (categoryId: number) => void;
+    onPressDate: () => void;
+  }) => {
+    const { theme } = useAppTheme();
 
-  return (
-    <View style={styles.entryFields}>
-      <Field label="Amount" value={entry.amount} onChangeText={(amount) => onChange("amount", amount)} keyboardType="numeric" />
+    return (
+      <View style={styles.entryFields}>
+        <Field label="Amount" value={entry.amount} onChangeText={(amount) => onChange("amount", amount)} keyboardType="numeric" />
+        <View style={styles.fieldWrap}>
+          <Text style={[styles.label, { color: theme.colors.subtext }]}>Date (YYYY-MM-DD)</Text>
+          <Pressable
+            onPress={onPressDate}
+            style={[
+              styles.dateField,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.dateValue, { color: theme.colors.text }]}>{entry.date}</Text>
+            <Ionicons name="calendar-outline" size={18} color={theme.colors.subtext} />
+          </Pressable>
+        </View>
+        <Field label="Notes" value={entry.notes} onChangeText={(notes) => onChange("notes", notes)} />
+
+        <View style={styles.fieldWrap}>
+          <Text style={[styles.label, { color: theme.colors.subtext }]}>Category</Text>
+          <CategorySelector
+            categories={categories}
+            selectedCategoryId={entry.categoryId}
+            themeTextColor={themeTextColor}
+            onSelectCategory={onCategoryPress}
+          />
+        </View>
+      </View>
+    );
+  },
+);
+
+const Field = memo(
+  ({
+    label,
+    value,
+    onChangeText,
+    keyboardType,
+  }: {
+    label: string;
+    value: string;
+    onChangeText: (value: string) => void;
+    keyboardType?: "default" | "numeric";
+  }) => {
+    const { theme } = useAppTheme();
+    return (
       <View style={styles.fieldWrap}>
-        <Text style={[styles.label, { color: theme.colors.subtext }]}>Date (YYYY-MM-DD)</Text>
-        <Pressable
-          onPress={onPressDate}
+        <Text style={[styles.label, { color: theme.colors.subtext }]}>{label}</Text>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          keyboardType={keyboardType}
+          placeholderTextColor={theme.colors.subtext}
           style={[
-            styles.dateField,
+            styles.input,
             {
               backgroundColor: theme.colors.surface,
               borderColor: theme.colors.border,
+              color: theme.colors.text,
             },
           ]}
-        >
-          <Text style={[styles.dateValue, { color: theme.colors.text }]}>{entry.date}</Text>
-          <Ionicons name="calendar-outline" size={18} color={theme.colors.subtext} />
-        </Pressable>
+        />
       </View>
-      <Field label="Notes" value={entry.notes} onChangeText={(notes) => onChange("notes", notes)} />
-
-      <View style={styles.fieldWrap}>
-        <Text style={[styles.label, { color: theme.colors.subtext }]}>Category</Text>
-        <View style={styles.categoriesWrap}>
-          {categories.map((category) => {
-            const active = entry.categoryId === category.id;
-            return (
-              <Pressable
-                key={category.id}
-                onPress={() => onCategoryPress(category.id)}
-                style={[
-                  styles.categoryChip,
-                  {
-                    backgroundColor: active ? category.color : theme.colors.mutedSurface,
-                    borderColor: active ? category.color : theme.colors.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={(category.icon as keyof typeof Ionicons.glyphMap) ?? DEFAULT_CATEGORY_ICON}
-                  size={16}
-                  color={active ? "#FFFFFF" : themeTextColor}
-                />
-                <Text style={{ color: active ? "#FFFFFF" : themeTextColor, fontWeight: "600" }}>{category.name}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-    </View>
-  );
-};
-
-const Field = ({
-  label,
-  value,
-  onChangeText,
-  keyboardType,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  keyboardType?: "default" | "numeric";
-}) => {
-  const { theme } = useAppTheme();
-  return (
-    <View style={styles.fieldWrap}>
-      <Text style={[styles.label, { color: theme.colors.subtext }]}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        keyboardType={keyboardType}
-        placeholderTextColor={theme.colors.subtext}
-        style={[
-          styles.input,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-            color: theme.colors.text,
-          },
-        ]}
-      />
-    </View>
-  );
-};
+    );
+  },
+);
 
 const styles = StyleSheet.create({
   container: {
@@ -563,49 +423,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  stagedWrap: {
-    gap: 10,
-  },
-  stagedTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  stagedList: {
-    gap: 10,
-  },
-  stagedChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  stagedChipAccentWrap: {
-    justifyContent: "center",
-  },
-  stagedChipAccent: {
-    width: 6,
-    height: 34,
-    borderRadius: 999,
-  },
-  stagedChipContent: {
-    flex: 1,
-    gap: 2,
-  },
-  stagedChipLine: {
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  stagedChipNotes: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  stagedChipRemove: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
   entryFields: {
     gap: 14,
   },
@@ -634,19 +451,5 @@ const styles = StyleSheet.create({
   },
   dateValue: {
     fontSize: 15,
-  },
-  categoriesWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  categoryChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderWidth: 1,
   },
 });

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { DevSettings, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import React, { useCallback, useState } from "react";
+import { DevSettings, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -8,6 +8,10 @@ import { AppDialog } from "../components/AppDialog";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { SectionCard } from "../components/SectionCard";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { DataSourceSettingsSection } from "../components/settings/DataSourceSettingsSection";
+import { SettingsCategoryEditor } from "../components/settings/SettingsCategoryEditor";
+import { SettingsMonthPickerModal } from "../components/settings/SettingsMonthPickerModal";
+import { useTimedMessage } from "../hooks/useTimedMessage";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addCategory, updateCategory } from "../store/categoriesSlice";
 import { loadDataSourceMode, saveSettings, selectAvailableMonths, selectDataSourceMode, setSelectedMonth } from "../store/settingsSlice";
@@ -53,6 +57,20 @@ const colorOptions = [
   "#6B7280",
 ];
 
+type CategoryDraft = {
+  name: string;
+  icon: string;
+  color: string;
+  editingCategoryId: number | null;
+};
+
+const createEmptyCategoryDraft = (): CategoryDraft => ({
+  name: "",
+  icon: iconOptions[0],
+  color: colorOptions[0],
+  editingCategoryId: null,
+});
+
 export const SettingsScreen = () => {
   const dispatch = useAppDispatch();
   const { theme } = useAppTheme();
@@ -65,48 +83,53 @@ export const SettingsScreen = () => {
   const isDummyMode = dataSourceMode === "dummy";
   const defaultCategories = categories.filter((category) => category.isDefault === 1);
   const customCategories = categories.filter((category) => category.isDefault === 0);
-  const [name, setName] = useState("");
-  const [icon, setIcon] = useState(iconOptions[0]);
-  const [color, setColor] = useState(colorOptions[0]);
-  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(createEmptyCategoryDraft);
   const [isCategoryEditorVisible, setIsCategoryEditorVisible] = useState(false);
   const [monthPickerVisible, setMonthPickerVisible] = useState(false);
   const [confirmDataSourceMode, setConfirmDataSourceMode] = useState<"real" | "dummy" | null>(null);
   const [resetDummyDialogVisible, setResetDummyDialogVisible] = useState(false);
   const [biometricInfoVisible, setBiometricInfoVisible] = useState(false);
-  const [downloadMessage, setDownloadMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
-  const [categoryMessage, setCategoryMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
-  const [dataSourceMessage, setDataSourceMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
   const [isSwitchingDataSource, setIsSwitchingDataSource] = useState(false);
+  const downloadFeedback = useTimedMessage(2800);
+  const categoryFeedback = useTimedMessage(2800);
+  const dataSourceFeedback = useTimedMessage(3200);
 
-  useEffect(() => {
-    if (!downloadMessage) {
-      return;
-    }
+  const resetCategoryEditor = useCallback(() => {
+    setCategoryDraft(createEmptyCategoryDraft());
+    setIsCategoryEditorVisible(false);
+  }, []);
 
-    const timeout = setTimeout(() => setDownloadMessage(null), 2800);
-    return () => clearTimeout(timeout);
-  }, [downloadMessage]);
+  const openCreateCategory = useCallback(() => {
+    categoryFeedback.clearMessage();
+    setCategoryDraft(createEmptyCategoryDraft());
+    setIsCategoryEditorVisible(true);
+  }, [categoryFeedback]);
 
-  useEffect(() => {
-    if (!categoryMessage) {
-      return;
-    }
+  const openEditCategory = useCallback((category: Category) => {
+    categoryFeedback.clearMessage();
+    setCategoryDraft({
+      name: category.name,
+      icon: category.icon,
+      color: category.color,
+      editingCategoryId: category.id,
+    });
+    setIsCategoryEditorVisible(true);
+  }, [categoryFeedback]);
 
-    const timeout = setTimeout(() => setCategoryMessage(null), 2800);
-    return () => clearTimeout(timeout);
-  }, [categoryMessage]);
+  const updateCategoryDraft = useCallback((updates: Partial<CategoryDraft>) => {
+    setCategoryDraft((current) => ({ ...current, ...updates }));
+  }, []);
 
-  useEffect(() => {
-    if (!dataSourceMessage) {
-      return;
-    }
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        categoryFeedback.clearMessage();
+        resetCategoryEditor();
+      };
+    }, [categoryFeedback, resetCategoryEditor]),
+  );
 
-    const timeout = setTimeout(() => setDataSourceMessage(null), 3200);
-    return () => clearTimeout(timeout);
-  }, [dataSourceMessage]);
-
-  const updateBiometric = async (enabled: boolean) => {
+  const updateBiometric = useCallback(async (enabled: boolean) => {
     if (enabled) {
       const compatible = await LocalAuthentication.hasHardwareAsync();
       if (!compatible) {
@@ -116,68 +139,34 @@ export const SettingsScreen = () => {
     }
 
     await dispatch(saveSettings({ ...settings, biometricEnabled: enabled }));
-  };
+  }, [dispatch, settings]);
 
-  const resetCategoryEditor = () => {
-    setName("");
-    setIcon(iconOptions[0]);
-    setColor(colorOptions[0]);
-    setEditingCategoryId(null);
-    setIsCategoryEditorVisible(false);
-  };
-
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        setCategoryMessage(null);
-        resetCategoryEditor();
-      };
-    }, []),
-  );
-
-  const openCreateCategory = () => {
-    setCategoryMessage(null);
-    setName("");
-    setIcon(iconOptions[0]);
-    setColor(colorOptions[0]);
-    setEditingCategoryId(null);
-    setIsCategoryEditorVisible(true);
-  };
-
-  const openEditCategory = (category: Category) => {
-    setCategoryMessage(null);
-    setName(category.name);
-    setIcon(category.icon);
-    setColor(category.color);
-    setEditingCategoryId(category.id);
-    setIsCategoryEditorVisible(true);
-  };
-
-  const submitCategory = async () => {
-    const trimmedName = name.trim();
+  const submitCategory = useCallback(async () => {
+    const trimmedName = categoryDraft.name.trim();
     if (!trimmedName) {
-      setCategoryMessage({ text: "Enter a category name", tone: "error" });
+      categoryFeedback.setMessage({ text: "Enter a category name", tone: "error" });
       return;
     }
 
     const duplicateCategory = categories.some(
-      (category) => category.id !== editingCategoryId && category.name.trim().toLowerCase() === trimmedName.toLowerCase(),
+      (category) =>
+        category.id !== categoryDraft.editingCategoryId && category.name.trim().toLowerCase() === trimmedName.toLowerCase(),
     );
     if (duplicateCategory) {
-      setCategoryMessage({ text: "Category already exists", tone: "error" });
+      categoryFeedback.setMessage({ text: "Category already exists", tone: "error" });
       return;
     }
 
-    if (editingCategoryId !== null) {
+    if (categoryDraft.editingCategoryId !== null) {
       await dispatch(
         updateCategory({
-          id: editingCategoryId,
+          id: categoryDraft.editingCategoryId,
           name: trimmedName,
-          icon,
-          color,
+          icon: categoryDraft.icon,
+          color: categoryDraft.color,
         }),
       );
-      setCategoryMessage({ text: `${trimmedName} updated`, tone: "success" });
+      categoryFeedback.setMessage({ text: `${trimmedName} updated`, tone: "success" });
       resetCategoryEditor();
       return;
     }
@@ -185,16 +174,16 @@ export const SettingsScreen = () => {
     await dispatch(
       addCategory({
         name: trimmedName,
-        icon,
-        color,
+        icon: categoryDraft.icon,
+        color: categoryDraft.color,
       }),
     );
 
-    setCategoryMessage({ text: `${trimmedName} added`, tone: "success" });
+    categoryFeedback.setMessage({ text: `${trimmedName} added`, tone: "success" });
     resetCategoryEditor();
-  };
+  }, [categories, categoryDraft, categoryFeedback, dispatch, resetCategoryEditor]);
 
-  const exportSelectedMonthCsv = async () => {
+  const exportSelectedMonthCsv = useCallback(async () => {
     try {
       const { fileName } = await saveMonthlyExportCsv({
         month: settings.selectedMonth,
@@ -203,20 +192,20 @@ export const SettingsScreen = () => {
         categories,
       });
 
-      setDownloadMessage({ text: `${fileName} downloaded`, tone: "success" });
+      downloadFeedback.setMessage({ text: `${fileName} downloaded`, tone: "success" });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to save the CSV file.";
-      setDownloadMessage({ text: message, tone: "error" });
+      downloadFeedback.setMessage({ text: message, tone: "error" });
     }
-  };
+  }, [budgets, categories, downloadFeedback, settings.selectedMonth, transactions]);
 
-  const reloadApp = () => {
+  const reloadApp = useCallback(() => {
     DevSettings.reload("PocketLedger data source changed");
-  };
+  }, []);
 
-  const executeDataSourceSwitch = async (nextMode: "real" | "dummy") => {
+  const executeDataSourceSwitch = useCallback(async (nextMode: "real" | "dummy") => {
     setIsSwitchingDataSource(true);
-    setDataSourceMessage(null);
+    dataSourceFeedback.clearMessage();
 
     try {
       await switchDataSourceMode(nextMode);
@@ -224,12 +213,12 @@ export const SettingsScreen = () => {
       reloadApp();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to switch data source.";
-      setDataSourceMessage({ text: message, tone: "error" });
+      dataSourceFeedback.setMessage({ text: message, tone: "error" });
       setIsSwitchingDataSource(false);
     }
-  };
+  }, [dataSourceFeedback, dispatch, reloadApp]);
 
-  const onToggleDummyData = (value: boolean) => {
+  const onToggleDummyData = useCallback((value: boolean) => {
     const nextMode = value ? "dummy" : "real";
     if (nextMode === dataSourceMode) {
       return;
@@ -242,7 +231,7 @@ export const SettingsScreen = () => {
           const enrolled = await LocalAuthentication.isEnrolledAsync();
 
           if (!compatible || !enrolled) {
-            setDataSourceMessage({ text: "Biometric confirmation is unavailable on this device.", tone: "error" });
+            dataSourceFeedback.setMessage({ text: "Biometric confirmation is unavailable on this device.", tone: "error" });
             return;
           }
 
@@ -256,35 +245,38 @@ export const SettingsScreen = () => {
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : "Unable to verify biometrics.";
-          setDataSourceMessage({ text: message, tone: "error" });
+          dataSourceFeedback.setMessage({ text: message, tone: "error" });
         }
       })();
       return;
     }
 
     setConfirmDataSourceMode(nextMode);
-  };
+  }, [dataSourceFeedback, dataSourceMode, executeDataSourceSwitch, settings.biometricEnabled]);
 
-  const onResetDummyData = () => {
+  const onResetDummyData = useCallback(() => {
     setResetDummyDialogVisible(true);
-  };
+  }, []);
 
-  const handleDummyDataReset = async (loadDummyData: boolean = false) => {
+  const handleDummyDataReset = useCallback(async (loadDummyData: boolean = false) => {
     setResetDummyDialogVisible(false);
-    void (async () => {
-      setIsSwitchingDataSource(true);
-      setDataSourceMessage(null);
+    setIsSwitchingDataSource(true);
+    dataSourceFeedback.clearMessage();
 
-      try {
-        await resetDummyDatabase(loadDummyData);
-        reloadApp();
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
-        setDataSourceMessage({ text: message, tone: "error" });
-        setIsSwitchingDataSource(false);
-      }
-    })();
-  }
+    try {
+      await resetDummyDatabase(loadDummyData);
+      reloadApp();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to reset dummy data.";
+      dataSourceFeedback.setMessage({ text: message, tone: "error" });
+      setIsSwitchingDataSource(false);
+    }
+  }, [dataSourceFeedback, reloadApp]);
+
+  const handleSelectMonth = useCallback((month: string) => {
+    void dispatch(setSelectedMonth(month));
+    setMonthPickerVisible(false);
+  }, [dispatch]);
 
   return (
     <View style={styles.screen}>
@@ -314,47 +306,27 @@ export const SettingsScreen = () => {
               <Ionicons name="chevron-down-outline" size={18} color={theme.colors.subtext} />
             </Pressable>
             <PrimaryButton title="Export CSV" variant="secondary" onPress={() => void exportSelectedMonthCsv()} />
-            {downloadMessage ? (
+            {downloadFeedback.message ? (
               <Text
                 style={[
                   styles.inlineMessage,
-                  { color: downloadMessage.tone === "error" ? theme.colors.danger : theme.colors.success },
+                  { color: downloadFeedback.message.tone === "error" ? theme.colors.danger : theme.colors.success },
                 ]}
               >
-                {downloadMessage.text}
+                {downloadFeedback.message.text}
               </Text>
             ) : null}
           </View>
         </SectionCard>
 
         <SectionCard title="Data source" subtitle="Switch between isolated real and dummy databases">
-          <View style={styles.row}>
-            <View style={styles.rowTextWrap}>
-              <Text style={[styles.rowTitle, { color: theme.colors.text }]}>Use Dummy Data</Text>
-              <Text style={[styles.rowMeta, { color: theme.colors.subtext }]}>
-                {isDummyMode ? "Dummy database active" : "Real database active"}
-              </Text>
-            </View>
-            <Switch value={isDummyMode} onValueChange={onToggleDummyData} disabled={isSwitchingDataSource} trackColor={{ true: theme.colors.primary }} />
-          </View>
-          {isDummyMode ? (
-            <PrimaryButton
-              title={isSwitchingDataSource ? "Working..." : "Reset Dummy Data"}
-              variant="secondary"
-              onPress={() => onResetDummyData()}
-              disabled={isSwitchingDataSource}
-            />
-          ) : null}
-          {dataSourceMessage ? (
-            <Text
-              style={[
-                styles.inlineMessage,
-                { color: dataSourceMessage.tone === "error" ? theme.colors.danger : theme.colors.subtext },
-              ]}
-            >
-              {dataSourceMessage.text}
-            </Text>
-          ) : null}
+          <DataSourceSettingsSection
+            isDummyMode={isDummyMode}
+            isSwitchingDataSource={isSwitchingDataSource}
+            dataSourceMessage={dataSourceFeedback.message}
+            onToggleDummyData={onToggleDummyData}
+            onResetDummyData={onResetDummyData}
+          />
         </SectionCard>
 
         <SectionCard title="Appearance" subtitle="Choose your preferred theme">
@@ -389,171 +361,34 @@ export const SettingsScreen = () => {
         </SectionCard>
 
         <SectionCard title="Custom categories" subtitle={`You currently have ${customCategories.length} custom categories`}>
-          <View style={styles.categoryList}>
-            {defaultCategories.map((category) => (
-              <View
-                key={category.id}
-                style={[
-                  styles.categoryPreview,
-                  styles.disabledCategoryPreview,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-              >
-                <View style={[styles.categoryPreviewIcon, { backgroundColor: theme.colors.border }]}>
-                  <Ionicons
-                    name={(category.icon as keyof typeof Ionicons.glyphMap) ?? "pricetag-outline"}
-                    size={16}
-                    color={theme.colors.surface}
-                  />
-                </View>
-                <Text style={[styles.categoryPreviewText, { color: theme.colors.subtext }]}>{category.name}</Text>
-              </View>
-            ))}
-            {customCategories.map((category) => (
-              <Pressable
-                key={category.id}
-                onPress={() => openEditCategory(category)}
-                style={[
-                  styles.categoryPreview,
-                  {
-                    backgroundColor: theme.colors.mutedSurface,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-              >
-                <View style={[styles.categoryPreviewIcon, { backgroundColor: category.color }]}>
-                  <Ionicons
-                    name={(category.icon as keyof typeof Ionicons.glyphMap) ?? "pricetag-outline"}
-                    size={16}
-                    color="#FFFFFF"
-                  />
-                </View>
-                <Text style={[styles.categoryPreviewText, { color: theme.colors.text }]}>{category.name}</Text>
-              </Pressable>
-            ))}
-            <Pressable
-              onPress={openCreateCategory}
-              style={[
-                styles.categoryPreview,
-                styles.addCategoryChip,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-            >
-              <View style={[styles.categoryPreviewIcon, { backgroundColor: theme.colors.primary }]}>
-                <Ionicons name="add-outline" size={18} color="#FFFFFF" />
-              </View>
-              <Text style={[styles.categoryPreviewText, { color: theme.colors.text }]}>Add category</Text>
-            </Pressable>
-          </View>
-
-          {isCategoryEditorVisible ? (
-            <View style={styles.categoryEditor}>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Category name"
-                placeholderTextColor={theme.colors.subtext}
-                style={[styles.input, { backgroundColor: theme.colors.mutedSurface, color: theme.colors.text }]}
-              />
-              <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose an icon</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
-                {iconOptions.map((option) => (
-                  <Pressable
-                    key={option}
-                    onPress={() => setIcon(option)}
-                    style={[styles.iconChip, { backgroundColor: icon === option ? theme.colors.primary : theme.colors.mutedSurface }]}
-                  >
-                    <Ionicons name={option as keyof typeof Ionicons.glyphMap} size={18} color={icon === option ? "#FFFFFF" : theme.colors.text} />
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <Text style={[styles.pickerLabel, { color: theme.colors.subtext }]}>Choose a color</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollOptionsWrap}>
-                {colorOptions.map((option) => (
-                  <Pressable
-                    key={option}
-                    onPress={() => setColor(option)}
-                    style={[
-                      styles.colorChip,
-                      {
-                        backgroundColor: option,
-                        borderColor: color === option ? theme.colors.text : "transparent",
-                      },
-                    ]}
-                  />
-                ))}
-              </ScrollView>
-              <View style={styles.categoryActionRow}>
-                <View style={styles.categoryActionButton}>
-                  <PrimaryButton title="Cancel" variant="secondary" onPress={resetCategoryEditor} />
-                </View>
-                <View style={styles.categoryActionButton}>
-                  <PrimaryButton
-                    title={editingCategoryId !== null ? "Update Category" : "Add Category"}
-                    onPress={() => void submitCategory()}
-                    disabled={!name.trim()}
-                  />
-                </View>
-              </View>
-            </View>
-          ) : null}
-          {categoryMessage ? (
-            <Text
-              style={[
-                styles.inlineMessage,
-                { color: categoryMessage.tone === "error" ? theme.colors.danger : theme.colors.success },
-              ]}
-            >
-              {categoryMessage.text}
-            </Text>
-          ) : null}
+          <SettingsCategoryEditor
+            defaultCategories={defaultCategories}
+            customCategories={customCategories}
+            iconOptions={iconOptions}
+            colorOptions={colorOptions}
+            isCategoryEditorVisible={isCategoryEditorVisible}
+            name={categoryDraft.name}
+            icon={categoryDraft.icon}
+            color={categoryDraft.color}
+            editingCategoryId={categoryDraft.editingCategoryId}
+            categoryMessage={categoryFeedback.message}
+            onNameChange={(value) => updateCategoryDraft({ name: value })}
+            onIconChange={(value) => updateCategoryDraft({ icon: value })}
+            onColorChange={(value) => updateCategoryDraft({ color: value })}
+            onEditCategory={openEditCategory}
+            onOpenCreate={openCreateCategory}
+            onResetEditor={resetCategoryEditor}
+            onSubmitCategory={() => void submitCategory()}
+          />
         </SectionCard>
 
-        <Modal transparent visible={monthPickerVisible} animationType="slide" onRequestClose={() => setMonthPickerVisible(false)}>
-          <View style={styles.modalWrap}>
-            <Pressable style={styles.backdrop} onPress={() => setMonthPickerVisible(false)} />
-            <View style={[styles.modalCard, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
-              <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Choose month</Text>
-                <Pressable onPress={() => setMonthPickerVisible(false)}>
-                  <Ionicons name="close-outline" size={24} color={theme.colors.text} />
-                </Pressable>
-              </View>
-
-              <ScrollView showsVerticalScrollIndicator={false}>
-                {availableMonths.map((month) => {
-                  const active = settings.selectedMonth === month;
-                  const isCurrent = month === getCurrentMonthKey();
-
-                  return (
-                    <Pressable
-                      key={month}
-                      onPress={() => {
-                        void dispatch(setSelectedMonth(month));
-                        setMonthPickerVisible(false);
-                      }}
-                      style={[styles.optionRow, { borderBottomColor: theme.colors.border }]}
-                    >
-                      <View style={styles.monthOptionText}>
-                        <Text style={[styles.optionText, { color: theme.colors.text }]}>{getMonthLabel(month)}</Text>
-                        <Text style={[styles.optionMeta, { color: theme.colors.subtext }]}>
-                          {isCurrent ? "Current month view" : "Historical month view"}
-                        </Text>
-                      </View>
-                      {active ? <Ionicons name="checkmark-outline" size={18} color={theme.colors.primary} /> : null}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </View>
-        </Modal>
+        <SettingsMonthPickerModal
+          visible={monthPickerVisible}
+          availableMonths={availableMonths}
+          selectedMonth={settings.selectedMonth}
+          onClose={() => setMonthPickerVisible(false)}
+          onSelectMonth={handleSelectMonth}
+        />
 
         <AppDialog
           visible={confirmDataSourceMode !== null}
@@ -572,6 +407,7 @@ export const SettingsScreen = () => {
                 if (!confirmDataSourceMode) {
                   return;
                 }
+
                 const nextMode = confirmDataSourceMode;
                 setConfirmDataSourceMode(null);
                 void executeDataSourceSwitch(nextMode);
@@ -594,12 +430,12 @@ export const SettingsScreen = () => {
             {
               label: "Reload",
               variant: "danger",
-              onPress: () => handleDummyDataReset(true),
+              onPress: () => void handleDummyDataReset(true),
             },
             {
               label: "Delete",
               variant: "danger",
-              onPress: () => handleDummyDataReset(false),
+              onPress: () => void handleDummyDataReset(false),
             },
           ]}
         />
@@ -662,62 +498,6 @@ const styles = StyleSheet.create({
   rowMeta: {
     fontSize: 13,
   },
-  input: {
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    fontSize: 15,
-  },
-  categoryEditor: {
-    gap: 12,
-  },
-  categoryList: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  categoryPreview: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  disabledCategoryPreview: {
-    opacity: 0.72,
-  },
-  addCategoryChip: {
-    borderStyle: "dashed",
-  },
-  categoryPreviewIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  categoryPreviewText: {
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  pickerLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  optionsWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  scrollOptionsWrap: {
-    flexDirection: "row",
-    gap: 10,
-    paddingRight: 6,
-  },
   monthPickerWrap: {
     gap: 10,
   },
@@ -742,67 +522,11 @@ const styles = StyleSheet.create({
   monthSelectorMeta: {
     fontSize: 12,
   },
-  iconChip: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  colorChip: {
-    width: 30,
-    height: 30,
-    borderRadius: 999,
-    borderWidth: 2,
-  },
-  categoryActionRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  categoryActionButton: {
-    flex: 1,
-  },
-  modalWrap: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.28)",
-  },
-  modalCard: {
-    maxHeight: "70%",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1,
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 24,
-    gap: 12,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  modalTitle: {
-    fontSize: 18,
+  pickerLabel: {
+    fontSize: 13,
     fontWeight: "700",
-  },
-  optionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    gap: 12,
-  },
-  optionText: {
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  optionMeta: {
-    fontSize: 12,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
   },
   inlineMessage: {
     fontSize: 14,
