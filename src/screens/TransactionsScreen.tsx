@@ -8,6 +8,7 @@ import { EmptyState } from "../components/EmptyState";
 import { AppBanner } from "../components/AppBanner";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenContainer } from "../components/ScreenContainer";
+import { TransactionGroupHeader } from "../components/TransactionGroupHeader";
 import { TransactionRow } from "../components/TransactionRow";
 import { TransactionsFilterDrawer } from "../components/TransactionsFilterDrawer";
 import { RootStackParamList, TabParamList } from "../navigation/AppNavigator";
@@ -16,7 +17,7 @@ import { selectFilteredTransactions, setFilters } from "../store/transactionsSli
 import { selectIsDummyMode, selectIsReadOnlyMode, selectSelectedMonth } from "../store/settingsSlice";
 import { useAppTheme } from "../theme/ThemeProvider";
 import { Category, TransactionType } from "../types";
-import { formatCurrency, getMonthLabel } from "../utils/date";
+import { getMonthLabel } from "../utils/date";
 import {
   buildTransactionListItems,
   deriveAvailableFilterCategories,
@@ -204,17 +205,6 @@ const DisabledFilterPill = memo(({ label }: { label: string }) => {
   );
 });
 
-const TransactionGroupHeader = memo(({ title, amount }: { title: string; amount: number }) => {
-  const { theme } = useAppTheme();
-
-  return (
-    <View style={styles.groupHeader}>
-      <Text style={[styles.groupTitle, { color: theme.colors.subtext }]}>{title}</Text>
-      <Text style={[styles.groupTitle, { color: theme.colors.primary }]}>{formatCurrency(amount)}</Text>
-    </View>
-  );
-});
-
 const MemoizedTransactionRow = memo(TransactionRow);
 
 const styles = StyleSheet.create({
@@ -272,18 +262,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 12,
-  },
-  groupHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-  groupTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
   },
   rowWrap: {
     marginBottom: 12,

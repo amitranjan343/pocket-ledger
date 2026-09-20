@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 export interface TimedMessage {
   text: string;
@@ -17,9 +17,14 @@ export const useTimedMessage = (durationMs: number) => {
     return () => clearTimeout(timeout);
   }, [durationMs, message]);
 
-  return {
-    message,
-    setMessage,
-    clearMessage: () => setMessage(null),
-  };
+  const clearMessage = useCallback(() => setMessage(null), []);
+
+  return useMemo(
+    () => ({
+      message,
+      setMessage,
+      clearMessage,
+    }),
+    [clearMessage, message],
+  );
 };

@@ -95,26 +95,31 @@ export const SettingsScreen = () => {
   const dataSourceFeedback = useTimedMessage(3200);
 
   const resetCategoryEditor = useCallback(() => {
-    setCategoryDraft(createEmptyCategoryDraft());
     setIsCategoryEditorVisible(false);
+    setCategoryDraft((current) =>
+      current.editingCategoryId === null && current.name === "" ? current : createEmptyCategoryDraft(),
+    );
   }, []);
 
   const openCreateCategory = useCallback(() => {
     categoryFeedback.clearMessage();
     setCategoryDraft(createEmptyCategoryDraft());
     setIsCategoryEditorVisible(true);
-  }, [categoryFeedback]);
+  }, [categoryFeedback.clearMessage]);
 
-  const openEditCategory = useCallback((category: Category) => {
-    categoryFeedback.clearMessage();
-    setCategoryDraft({
-      name: category.name,
-      icon: category.icon,
-      color: category.color,
-      editingCategoryId: category.id,
-    });
-    setIsCategoryEditorVisible(true);
-  }, [categoryFeedback]);
+  const openEditCategory = useCallback(
+    (category: Category) => {
+      categoryFeedback.clearMessage();
+      setCategoryDraft({
+        name: category.name,
+        icon: category.icon,
+        color: category.color,
+        editingCategoryId: category.id,
+      });
+      setIsCategoryEditorVisible(true);
+    },
+    [categoryFeedback.clearMessage],
+  );
 
   const updateCategoryDraft = useCallback((updates: Partial<CategoryDraft>) => {
     setCategoryDraft((current) => ({ ...current, ...updates }));
@@ -126,7 +131,7 @@ export const SettingsScreen = () => {
         categoryFeedback.clearMessage();
         resetCategoryEditor();
       };
-    }, [categoryFeedback, resetCategoryEditor]),
+    }, [categoryFeedback.clearMessage, resetCategoryEditor]),
   );
 
   const updateBiometric = useCallback(async (enabled: boolean) => {
